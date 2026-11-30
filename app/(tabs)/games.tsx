@@ -10,18 +10,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { getAllCustomGameData, type CustomGameData } from '@/services/storage/customGameData';
 import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
-import {
-  DEFAULT_LIBRARY_THEME,
-  getLibraryTheme,
-  LIBRARY_THEME_STORAGE_KEY,
-  LIBRARY_THEMES,
-  type LibraryThemeId,
-} from '@/constants/libraryThemes';
+import { getLibraryTheme } from '@/constants/libraryThemes';
 
 type Filter = 'all' | 'completed' | 'playing' | 'abandoned' | 'backlog' | 'missable' | 'moment';
 
@@ -43,42 +36,20 @@ export default function GamesScreen() {
   const [custom, setCustom] = useState<Record<string, CustomGameData>>({});
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [themeId, setThemeId] = useState<LibraryThemeId>(DEFAULT_LIBRARY_THEME);
   const [loading, setLoading] = useState(true);
-  const theme = getLibraryTheme(themeId);
+  const theme = getLibraryTheme('steam');
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      getSteamLibrary(),
-      getAllCustomGameData(),
-      AsyncStorage.getItem(LIBRARY_THEME_STORAGE_KEY),
-      AsyncStorage.getItem('steam-library-theme-default-v2'),
-    ]).then(([library, data, savedTheme, defaultVersion]) => {
+    Promise.all([getSteamLibrary(), getAllCustomGameData()]).then(([library, data]) => {
       if (!active) return;
       setGames(library?.games ?? []);
       setCustom(data);
-      if (!defaultVersion) {
-        setThemeId('steam');
-        void AsyncStorage.setItem(LIBRARY_THEME_STORAGE_KEY, 'steam');
-        void AsyncStorage.setItem('steam-library-theme-default-v2', '1');
-      } else if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
-        setThemeId(savedTheme as LibraryThemeId);
-      }
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
-
-  const changeTheme = async (id: LibraryThemeId) => {
-    setThemeId(id);
-    try {
-      await AsyncStorage.setItem(LIBRARY_THEME_STORAGE_KEY, id);
-    } catch {
-      // The selected theme remains active for the current session.
-    }
-  };
 
   const twoWeeksAgo = Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000);
 
@@ -168,34 +139,6 @@ export default function GamesScreen() {
           <Text style={[styles.countValue, { color: theme.accent }]}>{games.length}</Text>
           <Text style={[styles.countLabel, { color: theme.muted }]}>JEUX</Text>
         </View>
-      </View>
-
-      <View style={styles.themeSection}>
-        <Text style={[styles.themeHeading, { color: theme.muted }]}>APPARENCE</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.themeList}>
-          {LIBRARY_THEMES.map((item) => {
-            const selected = item.id === themeId;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => void changeTheme(item.id)}
-                style={[
-                  styles.themeOption,
-                  { backgroundColor: item.surface, borderColor: selected ? item.accent : item.border },
-                  selected && { borderWidth: 2 },
-                ]}>
-                <View style={styles.themeSwatches}>
-                  <View style={[styles.swatch, { backgroundColor: item.background }]} />
-                  <View style={[styles.swatch, { backgroundColor: item.accent }]} />
-                  <View style={[styles.swatch, { backgroundColor: item.surfaceAlt }]} />
-                </View>
-                <Text style={[styles.themeName, { color: item.text }]}>{item.name}</Text>
-                <Text style={[styles.themeDescription, { color: item.muted }]}>{item.description}</Text>
-                {selected && <Text style={[styles.selectedLabel, { color: item.accent }]}>ACTIF</Text>}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </View>
 
       <TextInput
@@ -357,33 +300,24 @@ function PosterCard({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 54, gap: 22, width: '100%', maxWidth: 1240, alignSelf: 'center' },
+  content: { paddingHorizontal: 24, paddingTop: 30, paddingBottom: 60, gap: 30, width: '100%', maxWidth: 1320, alignSelf: 'center' },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  eyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 2 },
-  title: { fontSize: 30, fontWeight: '900', marginTop: 3 },
+  eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  title: { fontSize: 34, fontWeight: '700', letterSpacing: -0.8, marginTop: 5 },
   subtitle: { fontSize: 12, marginTop: 4 },
-  libraryCount: { minWidth: 68, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center' },
+  libraryCount: { minWidth: 76, borderWidth: 1, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 11, alignItems: 'center' },
   countValue: { fontSize: 21, fontWeight: '900' },
   countLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 1 },
-  themeSection: { gap: 9 },
-  themeHeading: { fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
-  themeList: { gap: 9, paddingVertical: 2 },
-  themeOption: { width: 122, minHeight: 92, borderWidth: 1, borderRadius: 10, padding: 9, gap: 4 },
-  themeSwatches: { flexDirection: 'row', gap: 4, marginBottom: 3 },
-  swatch: { width: 15, height: 15, borderRadius: 5 },
-  themeName: { fontSize: 11, fontWeight: '900' },
-  themeDescription: { fontSize: 9 },
-  selectedLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 1 },
-  search: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, fontSize: 13 },
+  search: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 16, paddingVertical: 15, fontSize: 14 },
   filters: { gap: 8, paddingVertical: 1 },
-  filter: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 13, paddingVertical: 9 },
+  filter: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 15, paddingVertical: 10 },
   filterText: { fontSize: 11, fontWeight: '800' },
-  featured: { height: 250, borderWidth: 1, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end' },
+  featured: { height: 300, borderWidth: 1, borderRadius: 7, overflow: 'hidden', justifyContent: 'flex-end' },
   featuredShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 8, 12, 0.68)' },
-  featuredContent: { padding: 20, gap: 7, alignItems: 'flex-start' },
+  featuredContent: { padding: 28, gap: 9, alignItems: 'flex-start' },
   featuredEyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 1.6 },
-  featuredTitle: { color: '#FFFFFF', fontSize: 25, fontWeight: '900', maxWidth: 560 },
+  featuredTitle: { color: '#FFFFFF', fontSize: 32, fontWeight: '700', maxWidth: 620, letterSpacing: -0.5 },
   featuredMeta: { color: '#E4EAF0', fontSize: 11 },
   featuredButton: { marginTop: 5, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 7 },
   featuredButtonText: { fontSize: 10, fontWeight: '900' },
@@ -395,7 +329,7 @@ const styles = StyleSheet.create({
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 4, paddingVertical: 4 },
   seeAllArrow: { fontSize: 27, lineHeight: 28, fontWeight: '300' },
   railList: { gap: 12, paddingBottom: 4 },
-  poster: { height: 238, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  poster: { height: 246, borderWidth: 1, borderRadius: 5, overflow: 'hidden' },
   posterImage: { width: '100%', height: '100%' },
   posterOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 9, paddingTop: 25, paddingBottom: 9, backgroundColor: 'rgba(4, 7, 10, 0.88)', gap: 5 },
   posterName: { color: '#FFFFFF', fontSize: 11, fontWeight: '900', minHeight: 28 },

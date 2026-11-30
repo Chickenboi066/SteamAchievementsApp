@@ -1,115 +1,384 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { getAllCustomGameData, type CustomGameData } from '@/services/storage/customGameData';
 import type { SyncedSteamGame } from '@/services/steam/steamService';
+import {
+  DEFAULT_LIBRARY_THEME,
+  getLibraryTheme,
+  LIBRARY_THEME_STORAGE_KEY,
+  LIBRARY_THEMES,
+  type LibraryThemeId,
+} from '@/constants/libraryThemes';
 
 type Filter = 'all' | 'completed' | 'playing' | 'backlog' | 'missable';
 
-const COLORS = { bg: '#0D1410', card: '#16221B', border: '#23352A', green: '#3FB950', text: '#E6F0E8', muted: '#91A397', amber: '#FBBF24' };
+function isComplete(game: SyncedSteamGame): boolean {
+  return game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements;
+}
+
+function progressPercent(game: SyncedSteamGame): number {
+  return game.totalAchievements > 0
+    ? Math.round((game.unlockedAchievements / game.totalAchievements) * 100)
+    : 0;
+}
 
 export default function GamesScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const compact = width < 600;
   const [games, setGames] = useState<SyncedSteamGame[]>([]);
   const [custom, setCustom] = useState<Record<string, CustomGameData>>({});
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [themeId, setThemeId] = useState<LibraryThemeId>(DEFAULT_LIBRARY_THEME);
   const [loading, setLoading] = useState(true);
+  const theme = getLibraryTheme(themeId);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getSteamLibrary(), getAllCustomGameData()]).then(([library, data]) => {
+    Promise.all([
+      getSteamLibrary(),
+      getAllCustomGameData(),
+      AsyncStorage.getItem(LIBRARY_THEME_STORAGE_KEY),
+    ]).then(([library, data, savedTheme]) => {
       if (!active) return;
       setGames(library?.games ?? []);
       setCustom(data);
-    }).finally(() => { if (active) setLoading(false); });
+      if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
+        setThemeId(savedTheme as LibraryThemeId);
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
     return () => { active = false; };
   }, []);
 
-  const visibleGames = useMemo(() => games.filter((game) => {
+  const changeTheme = async (id: LibraryThemeId) => {
+    setThemeId(id);
+    try {
+      await AsyncStorage.setItem(LIBRARY_THEME_STORAGE_KEY, id);
+    } catch {
+      // The selected theme remains active for the current session.
+    }
+  };
+
+  const matches = useMemo(() => games.filter((game) => {
     const extra = custom[String(game.appid)];
-    const matchesSearch = (game.name ?? '').toLowerCase().includes(query.toLowerCase());
+    const matchesSearch = (game.name ?? '').toLowerCase().includes(query.trim().toLowerCase());
     const status = extra?.status ?? 'backlog';
     const matchesFilter =
       filter === 'all' ||
-      (filter === 'completed' && game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements) ||
+      (filter === 'completed' && isComplete(game)) ||
       (filter === 'playing' && status === 'playing') ||
       (filter === 'backlog' && status === 'backlog') ||
-      (filter === 'missable' && (extra?.isMissable ?? false));
+      (filter === 'missable' && Boolean(extra?.isMissable));
     return matchesSearch && matchesFilter;
   }), [games, custom, query, filter]);
 
+  const sortedByPlaytime = useMemo(
+    () => [...games].sort((a, b) => (b.playtime_forever ?? 0) - (a.playtime_forever ?? 0)),
+    [games],
+  );
+  const completed = useMemo(() => games.filter(isComplete), [games]);
+  const playing = useMemo(
+    () => sortedByPlaytime.filter((game) => {
+      const status = custom[String(game.appid)]?.status;
+      return !isComplete(game) && (status === 'playing' || game.unlockedAchievements > 0 || (game.playtime_forever ?? 0) > 0);
+    }),
+    [sortedByPlaytime, custom],
+  );
+  const nearlyComplete = useMemo(
+    () => [...games].filter((game) => progressPercent(game) >= 75 && !isComplete(game))
+      .sort((a, b) => progressPercent(b) - progressPercent(a)),
+    [games],
+  );
+  const backlog = useMemo(
+    () => sortedByPlaytime.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog' && !isComplete(game) && game.unlockedAchievements === 0 && (game.playtime_forever ?? 0) === 0),
+    [sortedByPlaytime, custom],
+  );
+  const featured = sortedByPlaytime[0] ?? games[0];
+
   const filters: Array<{ key: Filter; label: string }> = [
-    { key: 'all', label: 'Tous' }, { key: 'completed', label: '100%' },
-    { key: 'playing', label: 'En cours' }, { key: 'backlog', label: 'À faire' },
+    { key: 'all', label: 'Tout voir' },
+    { key: 'playing', label: 'En cours' },
+    { key: 'completed', label: '100 %' },
+    { key: 'backlog', label: 'À terminer' },
     { key: 'missable', label: 'Missables' },
   ];
 
-  if (loading) return <View style={styles.center}><ActivityIndicator color={COLORS.green} /></View>;
+  const openGame = (appId: number) =>
+    router.push({ pathname: '/game/[id]', params: { id: String(appId) } });
+
+  if (loading) {
+    return (
+      <View style={[styles.loading, { backgroundColor: theme.background }]}>
+        <ActivityIndicator color={theme.accent} size="large" />
+        <Text style={{ color: theme.muted, marginTop: 12 }}>Chargement de ta bibliothèque…</Text>
+      </View>
+    );
+  }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Ma bibliothèque</Text>
-      <Text style={styles.subtitle}>{games.length} jeux synchronisés depuis Steam</Text>
-      <TextInput value={query} onChangeText={setQuery} placeholder="Rechercher un jeu…" placeholderTextColor={COLORS.muted} style={styles.search} />
+    <ScrollView style={{ flex: 1, backgroundColor: theme.background }} contentContainerStyle={styles.content}>
+      <View style={styles.topBar}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.eyebrow, { color: theme.accent }]}>STEAM COLLECTION</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Ma bibliothèque</Text>
+          <Text style={[styles.subtitle, { color: theme.muted }]}>
+            {games.length} jeux · {completed.length} complétés à 100 %
+          </Text>
+        </View>
+        <View style={[styles.libraryCount, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.countValue, { color: theme.accent }]}>{games.length}</Text>
+          <Text style={[styles.countLabel, { color: theme.muted }]}>JEUX</Text>
+        </View>
+      </View>
+
+      <View style={styles.themeSection}>
+        <Text style={[styles.themeHeading, { color: theme.muted }]}>APPARENCE</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.themeList}>
+          {LIBRARY_THEMES.map((item) => {
+            const selected = item.id === themeId;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => void changeTheme(item.id)}
+                style={[
+                  styles.themeOption,
+                  { backgroundColor: item.surface, borderColor: selected ? item.accent : item.border },
+                  selected && { borderWidth: 2 },
+                ]}>
+                <View style={styles.themeSwatches}>
+                  <View style={[styles.swatch, { backgroundColor: item.background }]} />
+                  <View style={[styles.swatch, { backgroundColor: item.accent }]} />
+                  <View style={[styles.swatch, { backgroundColor: item.surfaceAlt }]} />
+                </View>
+                <Text style={[styles.themeName, { color: item.text }]}>{item.name}</Text>
+                <Text style={[styles.themeDescription, { color: item.muted }]}>{item.description}</Text>
+                {selected && <Text style={[styles.selectedLabel, { color: item.accent }]}>ACTIF</Text>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Rechercher dans ma bibliothèque…"
+        placeholderTextColor={theme.muted}
+        style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
+      />
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-        {filters.map((item) => (
-          <Pressable key={item.key} onPress={() => setFilter(item.key)} style={[styles.filter, filter === item.key && styles.filterActive]}>
-            <Text style={[styles.filterText, filter === item.key && styles.filterTextActive]}>{item.label}</Text>
-          </Pressable>
-        ))}
+        {filters.map((item) => {
+          const selected = filter === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setFilter(item.key)}
+              style={[
+                styles.filter,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                selected && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+              ]}>
+              <Text style={[styles.filterText, { color: selected ? theme.accent : theme.muted }]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
+
       {games.length === 0 ? (
-        <View style={styles.empty}><Text style={styles.emptyTitle}>Aucun jeu synchronisé</Text><Text style={styles.emptyText}>Configure ton compte Steam dans l'onglet Profile, puis lance une synchronisation.</Text></View>
-      ) : visibleGames.length === 0 ? (
-        <Text style={styles.emptyText}>Aucun jeu ne correspond à cette recherche.</Text>
-      ) : visibleGames.map((game) => {
-        const extra = custom[String(game.appid)];
-        const difficulty = extra?.difficulty ?? 5;
-        const complete = game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements;
-        const progress = game.totalAchievements > 0 ? `${game.unlockedAchievements}/${game.totalAchievements}` : 'Succès indisponibles';
-        return (
-          <Pressable key={game.appid} onPress={() => router.push({ pathname: '/game/[id]', params: { id: String(game.appid) } })} style={styles.gameCard}>
-            <Image source={{ uri: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg` }} style={styles.gameImage} />
-            <View style={styles.gameInfo}>
-              <Text numberOfLines={2} style={styles.gameName}>{game.name}</Text>
-              <Text style={styles.progress}>{progress} succès {complete ? '· 100%' : ''}</Text>
-              <View style={styles.badges}>
-                <Text style={styles.badge}>Difficulté {difficulty}/10</Text>
-                {extra?.isMissable && <Text style={styles.missable}>Missable</Text>}
-              </View>
-            </View>
-            <Text style={styles.chevron}>›</Text>
+        <View style={[styles.empty, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>Ta bibliothèque est vide</Text>
+          <Text style={[styles.emptyText, { color: theme.muted }]}>
+            Connecte ton compte Steam et synchronise tes jeux depuis ton profil.
+          </Text>
+          <Pressable onPress={() => router.push('/profile')} style={[styles.primaryButton, { backgroundColor: theme.accent }]}>
+            <Text style={[styles.primaryButtonText, { color: theme.background }]}>Ouvrir mon profil Steam</Text>
           </Pressable>
-        );
-      })}
+        </View>
+      ) : query.trim() || filter !== 'all' ? (
+        <View style={styles.resultsSection}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            {matches.length} résultat{matches.length > 1 ? 's' : ''}
+          </Text>
+          {matches.length === 0
+            ? <Text style={{ color: theme.muted }}>Aucun jeu ne correspond à ta recherche.</Text>
+            : <View style={styles.resultsGrid}>
+                {matches.map((game) => (
+                  <PosterCard key={game.appid} game={game} theme={theme} width={compact ? 126 : 156} onPress={() => openGame(game.appid)} />
+                ))}
+              </View>}
+        </View>
+      ) : (
+        <>
+          {featured && (
+            <Pressable onPress={() => openGame(featured.appid)} style={[styles.featured, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Image
+                source={{ uri: `https://cdn.akamai.steamstatic.com/steam/apps/${featured.appid}/header.jpg` }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+              />
+              <View style={styles.featuredShade} />
+              <View style={styles.featuredContent}>
+                <Text style={[styles.featuredEyebrow, { color: theme.accent }]}>À LA UNE · LE PLUS JOUÉ</Text>
+                <Text style={styles.featuredTitle} numberOfLines={2}>{featured.name}</Text>
+                <Text style={styles.featuredMeta}>
+                  {Math.floor((featured.playtime_forever ?? 0) / 60).toLocaleString('fr-CA')} heures jouées
+                  {featured.totalAchievements > 0 ? ` · ${progressPercent(featured)} % des succès` : ''}
+                </Text>
+                <View style={[styles.featuredButton, { backgroundColor: theme.accent }]}>
+                  <Text style={[styles.featuredButtonText, { color: theme.background }]}>Voir le jeu  ›</Text>
+                </View>
+              </View>
+            </Pressable>
+          )}
+
+          <GameRail title="Reprendre ma progression" subtitle="Tes jeux déjà commencés" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="À découvrir / terminer" subtitle="Ton backlog Steam" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+        </>
+      )}
     </ScrollView>
   );
 }
 
+function GameRail({
+  title, subtitle, games, theme, cardWidth, onOpen,
+}: {
+  title: string;
+  subtitle: string;
+  games: SyncedSteamGame[];
+  theme: ReturnType<typeof getLibraryTheme>;
+  cardWidth: number;
+  onOpen: (appId: number) => void;
+}) {
+  if (games.length === 0) return null;
+  return (
+    <View style={styles.rail}>
+      <View style={styles.railHeading}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.muted }]}>{subtitle}</Text>
+        </View>
+        <Text style={[styles.railCount, { color: theme.accent }]}>{games.length}</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railList}>
+        {games.map((game) => (
+          <PosterCard key={game.appid} game={game} theme={theme} width={cardWidth} onPress={() => onOpen(game.appid)} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function PosterCard({
+  game, theme, width, onPress,
+}: {
+  game: SyncedSteamGame;
+  theme: ReturnType<typeof getLibraryTheme>;
+  width: number;
+  onPress: () => void;
+}) {
+  const [fallback, setFallback] = useState(false);
+  const percent = progressPercent(game);
+  const complete = isComplete(game);
+  const image = fallback
+    ? `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/header.jpg`
+    : `https://cdn.akamai.steamstatic.com/steam/apps/${game.appid}/library_600x900.jpg`;
+
+  return (
+    <Pressable onPress={onPress} style={[styles.poster, { width, borderColor: theme.border, backgroundColor: theme.surface }]}>
+      <Image
+        source={{ uri: image }}
+        style={styles.posterImage}
+        resizeMode="cover"
+        onError={() => { if (!fallback) setFallback(true); }}
+      />
+      <View style={styles.posterOverlay}>
+        <Text style={styles.posterName} numberOfLines={2}>{game.name}</Text>
+        <View style={styles.posterProgressRow}>
+          <Text style={[styles.posterPercent, { color: complete ? theme.accent : '#FFFFFF' }]}>
+            {complete ? '✓ 100 %' : game.totalAchievements > 0 ? `${percent} %` : 'N/D'}
+          </Text>
+          <Text style={styles.posterFraction}>
+            {game.totalAchievements > 0 ? `${game.unlockedAchievements}/${game.totalAchievements}` : 'Succès N/D'}
+          </Text>
+        </View>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: complete ? theme.accent : '#FFFFFF' }]} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 18, paddingBottom: 40, gap: 14, maxWidth: 950, width: '100%', alignSelf: 'center' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
-  title: { color: COLORS.text, fontSize: 28, fontWeight: '800' },
-  subtitle: { color: COLORS.muted, fontSize: 13, marginTop: -8 },
-  search: { backgroundColor: COLORS.card, color: COLORS.text, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 13 },
-  filters: { gap: 8, paddingVertical: 2 },
-  filter: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 20, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
-  filterActive: { backgroundColor: '#1D3A26', borderColor: COLORS.green },
-  filterText: { color: COLORS.muted, fontSize: 12, fontWeight: '600' },
-  filterTextActive: { color: COLORS.green },
-  gameCard: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 13, padding: 10 },
-  gameImage: { width: 112, height: 52, borderRadius: 6, backgroundColor: COLORS.border },
-  gameInfo: { flex: 1, gap: 5 },
-  gameName: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
-  progress: { color: COLORS.muted, fontSize: 11 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  badge: { color: COLORS.green, backgroundColor: '#1D3A26', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5, fontSize: 10, overflow: 'hidden' },
-  missable: { color: COLORS.amber, backgroundColor: '#3A3018', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5, fontSize: 10, overflow: 'hidden' },
-  chevron: { color: COLORS.muted, fontSize: 24, paddingHorizontal: 4 },
-  empty: { backgroundColor: COLORS.card, borderRadius: 14, padding: 20, gap: 8, borderWidth: 1, borderColor: COLORS.border },
-  emptyTitle: { color: COLORS.text, fontSize: 17, fontWeight: '700' },
-  emptyText: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },
+  content: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 54, gap: 22, width: '100%', maxWidth: 1240, alignSelf: 'center' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  eyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 2 },
+  title: { fontSize: 30, fontWeight: '900', marginTop: 3 },
+  subtitle: { fontSize: 12, marginTop: 4 },
+  libraryCount: { minWidth: 68, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center' },
+  countValue: { fontSize: 21, fontWeight: '900' },
+  countLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 1 },
+  themeSection: { gap: 9 },
+  themeHeading: { fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
+  themeList: { gap: 9, paddingVertical: 2 },
+  themeOption: { width: 122, minHeight: 92, borderWidth: 1, borderRadius: 10, padding: 9, gap: 4 },
+  themeSwatches: { flexDirection: 'row', gap: 4, marginBottom: 3 },
+  swatch: { width: 15, height: 15, borderRadius: 5 },
+  themeName: { fontSize: 11, fontWeight: '900' },
+  themeDescription: { fontSize: 9 },
+  selectedLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 1 },
+  search: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, fontSize: 13 },
+  filters: { gap: 8, paddingVertical: 1 },
+  filter: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 13, paddingVertical: 9 },
+  filterText: { fontSize: 11, fontWeight: '800' },
+  featured: { height: 250, borderWidth: 1, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end' },
+  featuredShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5, 8, 12, 0.68)' },
+  featuredContent: { padding: 20, gap: 7, alignItems: 'flex-start' },
+  featuredEyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 1.6 },
+  featuredTitle: { color: '#FFFFFF', fontSize: 25, fontWeight: '900', maxWidth: 560 },
+  featuredMeta: { color: '#E4EAF0', fontSize: 11 },
+  featuredButton: { marginTop: 5, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 7 },
+  featuredButtonText: { fontSize: 10, fontWeight: '900' },
+  rail: { gap: 12 },
+  railHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionTitle: { fontSize: 18, fontWeight: '900' },
+  sectionSubtitle: { fontSize: 10, marginTop: 3 },
+  railCount: { fontSize: 12, fontWeight: '900' },
+  railList: { gap: 12, paddingBottom: 4 },
+  poster: { height: 238, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  posterImage: { width: '100%', height: '100%' },
+  posterOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 9, paddingTop: 25, paddingBottom: 9, backgroundColor: 'rgba(4, 7, 10, 0.88)', gap: 5 },
+  posterName: { color: '#FFFFFF', fontSize: 11, fontWeight: '900', minHeight: 28 },
+  posterProgressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  posterPercent: { fontSize: 10, fontWeight: '900' },
+  posterFraction: { color: '#CAD3DC', fontSize: 8 },
+  progressTrack: { height: 3, backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
+  resultsSection: { gap: 13 },
+  resultsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  empty: { borderWidth: 1, borderRadius: 14, padding: 20, gap: 10 },
+  emptyTitle: { fontSize: 18, fontWeight: '900' },
+  emptyText: { fontSize: 12, lineHeight: 19 },
+  primaryButton: { alignSelf: 'flex-start', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 8, marginTop: 3 },
+  primaryButtonText: { fontSize: 10, fontWeight: '900' },
 });

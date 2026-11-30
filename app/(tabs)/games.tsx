@@ -90,7 +90,7 @@ export default function GamesScreen() {
       (filter === 'playing' && status === 'playing') ||
       (filter === 'abandoned' && status === 'abandoned') ||
       (filter === 'backlog' && status === 'backlog') ||
-      (filter === 'missable' && Boolean(extra?.isMissable)) ||
+      (filter === 'missable' && (Boolean(extra?.isMissable) || Boolean(game.communityAchievements?.some((achievement) => achievement.isMissable)))) ||
       (filter === 'moment' && (game.rtime_last_played ?? 0) >= twoWeeksAgo);
     return matchesSearch && matchesFilter;
   }), [games, custom, query, filter]);

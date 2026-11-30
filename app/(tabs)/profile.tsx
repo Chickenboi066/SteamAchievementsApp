@@ -2,20 +2,25 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  Pressable,
   View,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
 import { syncSteamLibrary, type SteamLibrarySyncResult } from '@/services/steam/steamService';
-import type { SteamApiConfig } from '@/services/steam/steamApi';
+import { resolveSteamProfile, type SteamApiConfig } from '@/services/steam/steamApi';
 import { saveSteamLibrary } from '@/services/storage/steamLibraryStorage';
 
-const STORAGE_KEY = 'steam-achievements-credentials';
+WebBrowser.maybeCompleteAuthSession();
+
+const STORAGE_KEY = 'steam-achievements-steamid';
+const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || '').replace(/\/$/, '');
 const COLORS = {
   background: '#0D1410',
   card: '#16221B',
@@ -26,97 +31,116 @@ const COLORS = {
   danger: '#F87171',
 };
 
-async function readCredentials(): Promise<SteamApiConfig | null> {
-  const raw = Platform.OS === 'web'
-    ? (typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null)
-    : await SecureStore.getItemAsync(STORAGE_KEY);
-
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as SteamApiConfig;
-  } catch {
-    return null;
-  }
+async function readSteamId(): Promise<string> {
+  if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) ?? '' : '';
+  return await SecureStore.getItemAsync(STORAGE_KEY) ?? '';
 }
 
-async function writeCredentials(config: SteamApiConfig): Promise<void> {
-  const raw = JSON.stringify(config);
+async function saveSteamId(value: string): Promise<void> {
   if (Platform.OS === 'web') {
-    if (typeof window === 'undefined') throw new Error('Le stockage du navigateur est indisponible.');
-    window.localStorage.setItem(STORAGE_KEY, raw);
+    if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEY, value);
     return;
   }
-  await SecureStore.setItemAsync(STORAGE_KEY, raw);
+  await SecureStore.setItemAsync(STORAGE_KEY, value);
+}
+
+function extractSteamId(url: string): string {
+  try { return new URL(url).searchParams.get('steamId') ?? ''; } catch { return ''; }
 }
 
 export default function ProfileScreen() {
-  const [apiKey, setApiKey] = useState('');
   const [steamId, setSteamId] = useState('');
-  const [proxyUrl, setProxyUrl] = useState('');
+  const [profileInput, setProfileInput] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isResolving, setIsResolving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [status, setStatus] = useState('Non connecté');
   const [progress, setProgress] = useState({ current: 0, total: 0, game: '' });
   const [syncResult, setSyncResult] = useState<SteamLibrarySyncResult | null>(null);
 
+  const acceptSteamId = async (value: string) => {
+    if (!/^\d{17}$/.test(value)) return;
+    setSteamId(value);
+    await saveSteamId(value);
+    setStatus('Profil Steam connecté');
+  };
+
   useEffect(() => {
     let active = true;
-    readCredentials()
-      .then((saved) => {
-        if (!active || !saved) return;
-        setApiKey(saved.apiKey);
-        setSteamId(saved.steamId);
-        setProxyUrl(saved.corsProxyUrl ?? '');
-        setStatus('Identifiants chargés');
-      })
-      .catch(() => {
-        if (active) setStatus('Impossible de lire les identifiants sauvegardés');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => { active = false; };
+    readSteamId().then((saved) => {
+      if (active && saved) {
+        setSteamId(saved);
+        setStatus('Profil Steam chargé');
+      }
+    }).finally(() => { if (active) setIsLoading(false); });
+
+    const handleUrl = (url: string) => {
+      const id = extractSteamId(url);
+      if (id) void acceptSteamId(id);
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    Linking.getInitialURL().then((url) => { if (url) handleUrl(url); });
+    if (Platform.OS === 'web' && typeof window !== 'undefined') handleUrl(window.location.href);
+    return () => { active = false; subscription.remove(); };
   }, []);
 
-  const getConfig = (): SteamApiConfig => ({
-    apiKey: apiKey.trim(),
-    steamId: steamId.trim(),
-    corsProxyUrl: proxyUrl.trim() || undefined,
-  });
+  const backendReady = Boolean(BACKEND_URL);
+  const getConfig = (): SteamApiConfig => ({ steamId, backendUrl: BACKEND_URL });
 
-  const save = async () => {
-    if (!apiKey.trim()) {
-      Alert.alert('Clé API manquante', 'Entre ta clé API Steam.');
+  const signInWithSteam = async () => {
+    if (!backendReady) {
+      Alert.alert('Backend non configuré', 'Définis EXPO_PUBLIC_BACKEND_URL dans les variables d’environnement du frontend.');
       return;
     }
-    if (!/^\d{17}$/.test(steamId.trim())) {
-      Alert.alert('SteamID64 invalide', 'Le SteamID64 doit contenir exactement 17 chiffres.');
-      return;
-    }
-
+    const returnTo = Platform.OS === 'web' && typeof window !== 'undefined'
+      ? `${window.location.origin}/?steamAuth=1`
+      : Linking.createURL('steam-auth');
+    const authUrl = `${BACKEND_URL}/api/auth/steam?returnTo=${encodeURIComponent(returnTo)}`;
+    setStatus('Ouverture de Steam…');
     try {
-      await writeCredentials(getConfig());
-      setStatus('Identifiants sauvegardés');
-      Alert.alert('Enregistré', 'Tes paramètres Steam ont été sauvegardés sur cet appareil.');
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, returnTo);
+      if (result.type === 'success' && result.url) {
+        const id = extractSteamId(result.url);
+        if (id) await acceptSteamId(id);
+        else setStatus('Connexion Steam terminée, identifiant introuvable.');
+      } else if (result.type === 'cancel' || result.type === 'dismiss') {
+        setStatus('Connexion annulée');
+      }
     } catch (error) {
-      setStatus('Erreur de sauvegarde');
-      Alert.alert('Erreur', error instanceof Error ? error.message : 'Impossible de sauvegarder les paramètres.');
+      setStatus('Erreur de connexion');
+      Alert.alert('Connexion Steam impossible', error instanceof Error ? error.message : 'Une erreur est survenue.');
+    }
+  };
+
+  const resolveProfile = async () => {
+    if (!profileInput.trim()) {
+      Alert.alert('Profil manquant', 'Entre un lien de profil Steam, un pseudo ou un SteamID64.');
+      return;
+    }
+    setIsResolving(true);
+    setStatus('Recherche du profil Steam…');
+    try {
+      const resolved = await resolveSteamProfile(profileInput.trim(), BACKEND_URL);
+      await acceptSteamId(resolved);
+      setProfileInput('');
+    } catch (error) {
+      setStatus('Profil introuvable');
+      Alert.alert('Profil Steam introuvable', error instanceof Error ? error.message : 'Vérifie le lien ou le pseudo.');
+    } finally {
+      setIsResolving(false);
     }
   };
 
   const synchronize = async () => {
-    if (!apiKey.trim() || !/^\d{17}$/.test(steamId.trim())) {
-      Alert.alert('Informations manquantes', 'Entre une clé API Steam valide et un SteamID64 de 17 chiffres.');
+    if (!/^\d{17}$/.test(steamId)) {
+      Alert.alert('Profil manquant', 'Connecte-toi avec Steam ou entre un profil public valide.');
       return;
     }
-
     setIsSyncing(true);
     setSyncResult(null);
     setProgress({ current: 0, total: 0, game: '' });
-    setStatus('Connexion à Steam…');
-
+    setStatus('Connexion au backend Steam…');
     try {
-      await writeCredentials(getConfig());
       const result = await syncSteamLibrary(getConfig(), (current, total, game) => {
         setProgress({ current, total, game: game ?? '' });
         setStatus(total > 0 ? `Analyse de ${game ?? 'la bibliothèque'}…` : 'Lecture de la bibliothèque…');
@@ -135,90 +159,67 @@ export default function ProfileScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Profil Steam</Text>
-      <Text style={styles.subtitle}>Configure ton compte pour importer tes jeux et tes succès.</Text>
+      <Text style={styles.subtitle}>Connecte ton compte Steam pour importer tes jeux et tes succès. Aucune clé API n’est nécessaire.</Text>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Identifiants Steam</Text>
-        <Text style={styles.label}>Clé API Steam</Text>
-        <TextInput
-          value={apiKey}
-          onChangeText={setApiKey}
-          placeholder="Ta clé API Steam"
-          placeholderTextColor={COLORS.muted}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
-        <Text style={styles.helper}>Obtiens ta clé sur steamcommunity.com/dev/apikey</Text>
-
-        <Text style={styles.label}>SteamID64</Text>
-        <TextInput
-          value={steamId}
-          onChangeText={setSteamId}
-          placeholder="7656119XXXXXXXXXX"
-          placeholderTextColor={COLORS.muted}
-          keyboardType="numeric"
-          autoCapitalize="none"
-          style={styles.input}
-        />
-
-        <Text style={styles.label}>URL du proxy CORS (optionnel)</Text>
-        <TextInput
-          value={proxyUrl}
-          onChangeText={setProxyUrl}
-          placeholder="https://mon-proxy.example/api?url="
-          placeholderTextColor={COLORS.muted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          style={styles.input}
-        />
-        <Text style={styles.helper}>Le proxy doit accepter le paramètre ?url=… ou contenir le marqueur {'{url}'}.</Text>
-
-        <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={save} disabled={isLoading || isSyncing}>
-          <Text style={styles.buttonText}>Sauvegarder mes identifiants</Text>
+        <Text style={styles.sectionTitle}>Connexion officielle</Text>
+        <Text style={styles.helper}>Steam OpenID confirme ton identité sans demander ton mot de passe ni exposer la clé API du serveur.</Text>
+        <Pressable style={({ pressed }) => [styles.button, styles.steamButton, pressed && styles.pressed]} onPress={signInWithSteam} disabled={isLoading || isSyncing}>
+          <Text style={styles.buttonText}>Se connecter avec Steam</Text>
         </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Connexion et synchronisation</Text>
+        <Text style={styles.sectionTitle}>Ou entrer un profil public</Text>
+        <Text style={styles.helper}>Tu peux consulter un profil public sans te connecter : lien steamcommunity.com/id/…, lien /profiles/… ou SteamID64.</Text>
+        <TextInput
+          value={profileInput}
+          onChangeText={setProfileInput}
+          placeholder="Lien de profil / pseudo / SteamID64"
+          placeholderTextColor={COLORS.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.input}
+        />
+        <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={resolveProfile} disabled={isResolving || !backendReady}>
+          {isResolving ? <ActivityIndicator color={COLORS.text} /> : <Text style={styles.buttonText}>Trouver ce profil public</Text>}
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Mon compte</Text>
         <View style={styles.statusRow}>
-          <View style={[styles.statusDot, { backgroundColor: status.includes('terminée') ? COLORS.accent : status.includes('Échec') ? COLORS.danger : COLORS.muted }]} />
+          <View style={[styles.statusDot, { backgroundColor: steamId ? COLORS.accent : COLORS.muted }]} />
           <Text style={styles.statusText}>{isLoading ? 'Chargement…' : status}</Text>
         </View>
-
+        {steamId ? (
+          <>
+            <Text style={styles.steamId}>SteamID64 : {steamId}</Text>
+            <Pressable style={({ pressed }) => [styles.button, styles.syncButton, (pressed || isSyncing) && styles.pressed]} onPress={synchronize} disabled={isLoading || isSyncing || !backendReady}>
+              {isSyncing ? <ActivityIndicator color={COLORS.background} /> : <Text style={[styles.buttonText, { color: COLORS.background }]}>Synchroniser ma bibliothèque Steam</Text>}
+            </Pressable>
+          </>
+        ) : (
+          <Text style={styles.helper}>Aucun profil sélectionné pour le moment.</Text>
+        )}
         {isSyncing && (
           <View style={styles.progressBox}>
             <ActivityIndicator color={COLORS.accent} />
-            <Text style={styles.progressText}>
-              {progress.total > 0 ? `${progress.current} / ${progress.total} jeux — ${progress.game}` : 'Récupération de ta bibliothèque…'}
-            </Text>
+            <Text style={styles.progressText}>{progress.total > 0 ? `${progress.current} / ${progress.total} jeux — ${progress.game}` : 'Récupération de la bibliothèque…'}</Text>
           </View>
         )}
-
-        <Pressable style={({ pressed }) => [styles.button, styles.syncButton, (pressed || isSyncing) && styles.pressed]} onPress={synchronize} disabled={isLoading || isSyncing}>
-          {isSyncing ? <ActivityIndicator color={COLORS.background} /> : <Text style={styles.buttonText}>Synchroniser ma bibliothèque Steam</Text>}
-        </Pressable>
-
         {syncResult && (
           <View style={styles.resultBox}>
-            <Text style={styles.resultTitle}>Résultat de la synchronisation</Text>
-            <Text style={styles.resultText}>{syncResult.games.length} jeux dans ta bibliothèque</Text>
-            <Text style={styles.resultText}>{syncResult.completedGames.length} jeux complétés à 100 %</Text>
-            {syncResult.failedGames.length > 0 && (
-              <Text style={styles.warningText}>{syncResult.failedGames.length} jeux n'ont pas pu être analysés (profil privé ou données indisponibles).</Text>
-            )}
+            <Text style={styles.resultTitle}>Synchronisation terminée</Text>
+            <Text style={styles.resultText}>{syncResult.games.length} jeux · {syncResult.completedGames.length} complétés à 100 %</Text>
+            {syncResult.failedGames.length > 0 && <Text style={styles.warningText}>{syncResult.failedGames.length} jeux n'ont pas pu être analysés (profil privé ou données indisponibles).</Text>}
             <Text style={styles.helper}>Dernière synchronisation : {new Date(syncResult.syncedAt).toLocaleString()}</Text>
           </View>
         )}
       </View>
 
-      <Text style={styles.securityNote}>
-        {Platform.OS === 'web'
-          ? 'Sur le Web, les identifiants sont enregistrés dans localStorage et ne sont pas chiffrés. Utilise uniquement un appareil de confiance.'
-          : 'Sur mobile, les identifiants sont enregistrés avec expo-secure-store (Keychain iOS / Keystore Android).'}
-      </Text>
+      {!backendReady && <Text style={styles.warningText}>Le backend n’est pas configuré : ajoute EXPO_PUBLIC_BACKEND_URL aux variables d’environnement de l’application.</Text>}
+      <Text style={styles.securityNote}>La clé API Steam reste exclusivement dans les variables secrètes du backend. Steam OpenID ne donne accès qu’aux données que Steam rend publiques : les profils et bibliothèques privés ne peuvent pas être lus par cette application.</Text>
     </ScrollView>
   );
 }
@@ -228,18 +229,19 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 40, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' },
   title: { color: COLORS.text, fontSize: 28, fontWeight: '800' },
   subtitle: { color: COLORS.muted, fontSize: 14, lineHeight: 21, marginTop: -8 },
-  card: { backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 16, padding: 18, gap: 10 },
-  sectionTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  label: { color: COLORS.text, fontSize: 13, fontWeight: '600', marginTop: 7 },
-  input: { color: COLORS.text, backgroundColor: COLORS.background, borderColor: COLORS.border, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 12, fontSize: 14 },
-  helper: { color: COLORS.muted, fontSize: 11, lineHeight: 16 },
-  button: { backgroundColor: COLORS.border, borderRadius: 10, minHeight: 46, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, marginTop: 8 },
+  card: { backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 16, padding: 18, gap: 11 },
+  sectionTitle: { color: COLORS.text, fontSize: 18, fontWeight: '700' },
+  helper: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
+  input: { color: COLORS.text, backgroundColor: COLORS.background, borderColor: COLORS.border, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 13, fontSize: 14 },
+  button: { backgroundColor: COLORS.border, borderRadius: 10, minHeight: 46, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, marginTop: 3 },
+  steamButton: { backgroundColor: '#1B2838' },
   syncButton: { backgroundColor: COLORS.accent },
   buttonText: { color: COLORS.text, fontWeight: '700', fontSize: 14, textAlign: 'center' },
   pressed: { opacity: 0.75 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
   statusDot: { width: 9, height: 9, borderRadius: 5 },
   statusText: { color: COLORS.text, fontSize: 13, flex: 1 },
+  steamId: { color: COLORS.text, fontSize: 12, fontVariant: ['tabular-nums'] },
   progressBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.background, borderRadius: 9, padding: 12 },
   progressText: { color: COLORS.muted, fontSize: 12, flex: 1 },
   resultBox: { borderTopColor: COLORS.border, borderTopWidth: 1, paddingTop: 12, gap: 5 },

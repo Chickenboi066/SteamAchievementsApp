@@ -70,7 +70,7 @@ export default function TabLayout() {
           title: 'Calendar',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'calendar_today', android: 'calendar_today', web: 'calendar_today' }}
+              name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }}
               tintColor={color}
               size={24}
             />

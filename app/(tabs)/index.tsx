@@ -19,12 +19,12 @@ import { getPlayerSummary, type SteamPlayerSummary } from '@/services/steam/stea
 import type { SyncedSteamGame } from '@/services/steam/steamService';
 
 const COLORS = {
-  background: '#0D1410',
-  card: '#16221B',
-  border: '#23352A',
-  green: '#3FB950',
-  text: '#E6F0E8',
-  muted: '#91A397',
+  background: '#101923',
+  card: '#182635',
+  border: '#2B4358',
+  green: '#66C0F4',
+  text: '#E5F1FA',
+  muted: '#91A8BA',
   gold: '#E7B84B',
 };
 const STEAM_ID_KEY = 'steam-achievements-steamid';
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: COLORS.green, fontSize: 9, fontWeight: '900', letterSpacing: 2 },
   playerName: { color: COLORS.text, fontSize: 25, fontWeight: '900' },
   identityMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  hunterBadge: { backgroundColor: '#1D3A26', borderColor: '#315B3B', borderWidth: 1, borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4 },
+  hunterBadge: { backgroundColor: '#19364B', borderColor: '#315B3B', borderWidth: 1, borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4 },
   hunterBadgeText: { color: COLORS.green, fontSize: 9, fontWeight: '900' },
   profileSubtitle: { color: COLORS.muted, fontSize: 11 },
 
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   yearMetric: { flex: 1, minWidth: 75, gap: 2 },
   yearMetricValue: { color: COLORS.text, fontSize: 18, fontWeight: '900' },
   yearMetricLabel: { color: COLORS.muted, fontSize: 9 },
-  calendarButton: { backgroundColor: '#1D3A26', borderColor: '#315B3B', borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9 },
+  calendarButton: { backgroundColor: '#19364B', borderColor: '#315B3B', borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 9 },
   calendarButtonText: { color: COLORS.green, fontSize: 10, fontWeight: '900' },
 
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, justifyContent: 'space-between' },

@@ -80,6 +80,8 @@ export default function GamesScreen() {
     }
   };
 
+  const twoWeeksAgo = Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000);
+
   const matches = useMemo(() => games.filter((game) => {
     const extra = custom[String(game.appid)];
     const matchesSearch = (game.name ?? '').toLowerCase().includes(query.trim().toLowerCase());
@@ -119,7 +121,6 @@ export default function GamesScreen() {
     () => sortedByPlaytime.filter((game) => getAutomaticGameStatus(game) === 'abandoned'),
     [sortedByPlaytime],
   );
-  const twoWeeksAgo = Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000);
   const momentGames = useMemo(
     () => [...games]
       .filter((game) => (game.rtime_last_played ?? 0) >= twoWeeksAgo && (game.rtime_last_played ?? 0) <= Math.floor(Date.now() / 1000))

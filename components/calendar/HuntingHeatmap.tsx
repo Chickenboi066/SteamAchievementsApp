@@ -26,7 +26,8 @@ const COLORS = {
   muted: '#91A8BA',
   text: '#E5F1FA',
   green: '#2EA043',
-  greenBright: '#3FB950',\n  accent: '#66C0F4',
+  greenBright: '#3FB950',
+  accent: '#66C0F4',
   empty: '#203044',
 };
 

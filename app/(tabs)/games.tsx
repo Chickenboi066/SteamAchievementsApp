@@ -261,11 +261,11 @@ export default function GamesScreen() {
             </Pressable>
           )}
 
-          <GameRail title="En cours" subtitle="Tes jeux récemment lancés" category="playing" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" category="nearly" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" category="completed" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Jeux abandonnés" subtitle="Sans activité depuis plus de 30 jours" category="abandoned" games={abandoned} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="À découvrir" subtitle="Les jeux jamais lancés" category="backlog" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="En cours" subtitle="Tes jeux récemment lancés" category="playing" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" category="nearly" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" category="completed" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Jeux abandonnés" subtitle="Sans activité depuis plus de 30 jours" category="abandoned" games={abandoned} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="À découvrir" subtitle="Les jeux jamais lancés" category="backlog" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
         </>
       )}
     </ScrollView>

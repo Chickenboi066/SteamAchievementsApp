@@ -1,7 +1,6 @@
 export interface SteamApiConfig {
-  apiKey: string;
   steamId: string;
-  corsProxyUrl?: string;
+  backendUrl?: string;
 }
 
 export interface SteamOwnedGame {
@@ -29,29 +28,6 @@ export interface SteamPlayerAchievement {
   description?: string;
 }
 
-interface OwnedGamesResponse {
-  response?: { game_count?: number; games?: SteamOwnedGame[] };
-}
-
-interface SchemaResponse {
-  game?: {
-    gameName?: string;
-    gameVersion?: string;
-    availableGameStats?: { achievements?: SteamAchievementSchema[] };
-  };
-}
-
-interface PlayerAchievementsResponse {
-  playerstats?: {
-    success?: boolean;
-    error?: string;
-    gameName?: string;
-    achievements?: SteamPlayerAchievement[];
-  };
-}
-
-const STEAM_API_BASE = 'https://api.steampowered.com';
-
 export class SteamApiError extends Error {
   constructor(message: string, public readonly status?: number) {
     super(message);
@@ -59,115 +35,44 @@ export class SteamApiError extends Error {
   }
 }
 
-function buildUrl(
-  endpoint: string,
-  params: Record<string, string | number | boolean>,
-  proxyUrl?: string,
-): string {
-  const target = new URL(endpoint, STEAM_API_BASE);
-  Object.entries(params).forEach(([key, value]) => {
-    target.searchParams.set(key, String(value));
-  });
-
-  const targetUrl = target.toString();
-  const proxy = proxyUrl?.trim();
-
-  if (!proxy) return targetUrl;
-  if (proxy.includes('{url}')) {
-    return proxy.replace('{url}', encodeURIComponent(targetUrl));
-  }
-
-  const separator = proxy.includes('?') ? (proxy.endsWith('?') || proxy.endsWith('&') ? '' : '&') : '?';
-  return `${proxy}${separator}url=${encodeURIComponent(targetUrl)}`;
+function getBackendUrl(config?: SteamApiConfig): string {
+  const base = (config?.backendUrl || process.env.EXPO_PUBLIC_BACKEND_URL || '').trim().replace(/\/$/, '');
+  if (!base) throw new SteamApiError('Le backend n’est pas configuré. Définis EXPO_PUBLIC_BACKEND_URL.');
+  return base;
 }
 
-async function request<T>(
-  endpoint: string,
-  params: Record<string, string | number | boolean>,
-  proxyUrl?: string,
-): Promise<T> {
-  const url = buildUrl(endpoint, params, proxyUrl);
+async function request<T>(action: string, params: Record<string, string | number> = {}, config?: SteamApiConfig): Promise<T> {
+  const url = new URL('/api/steam', getBackendUrl(config));
+  url.searchParams.set('action', action);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
   let response: Response;
-
   try {
-    response = await fetch(url, { headers: { Accept: 'application/json' } });
+    response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
   } catch {
-    throw new SteamApiError(
-      proxyUrl
-        ? 'Impossible de joindre Steam via le proxy. Vérifie son URL et sa configuration CORS.'
-        : 'Impossible de joindre Steam. Sur navigateur, configure un proxy CORS compatible.',
-    );
+    throw new SteamApiError('Impossible de joindre le serveur Steam. Vérifie ta connexion.');
   }
-
-  if (!response.ok) {
-    throw new SteamApiError(`Steam a répondu avec le statut HTTP ${response.status}.`, response.status);
-  }
-
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new SteamApiError('La réponse de Steam n’est pas un JSON valide.');
-  }
+  const payload = await response.json() as T & { error?: string };
+  if (!response.ok) throw new SteamApiError(payload.error || `Erreur serveur HTTP ${response.status}.`, response.status);
+  return payload;
 }
 
-function validateCredentials(config: SteamApiConfig): void {
-  if (!config.apiKey.trim()) throw new SteamApiError('La clé API Steam est obligatoire.');
-  if (!/^\d{17}$/.test(config.steamId.trim())) {
-    throw new SteamApiError('Le SteamID64 doit contenir exactement 17 chiffres.');
-  }
+export async function resolveSteamProfile(profile: string, backendUrl?: string): Promise<string> {
+  const data = await request<{ steamId: string }>('resolve', { profile }, { steamId: '', backendUrl });
+  return data.steamId;
 }
 
 export async function getOwnedGames(config: SteamApiConfig): Promise<SteamOwnedGame[]> {
-  validateCredentials(config);
-  const data = await request<OwnedGamesResponse>(
-    '/IPlayerService/GetOwnedGames/v1/',
-    {
-      key: config.apiKey.trim(),
-      steamid: config.steamId.trim(),
-      include_appinfo: true,
-      include_played_free_games: true,
-    },
-    config.corsProxyUrl,
-  );
-
-  if (!data.response) throw new SteamApiError('Steam n’a pas retourné de bibliothèque. Vérifie la confidentialité de ton profil.');
-  return data.response.games ?? [];
+  if (!/^\d{17}$/.test(config.steamId)) throw new SteamApiError('SteamID64 invalide.');
+  const data = await request<{ games?: SteamOwnedGame[] }>('owned', { steamId: config.steamId }, config);
+  return data.games ?? [];
 }
 
-export async function getSchemaForGame(
-  config: SteamApiConfig,
-  appId: number,
-): Promise<SteamAchievementSchema[]> {
-  validateCredentials(config);
-  const data = await request<SchemaResponse>(
-    '/ISteamUserStats/GetSchemaForGame/v2/',
-    { key: config.apiKey.trim(), appid: appId, l: 'french' },
-    config.corsProxyUrl,
-  );
-  return data.game?.availableGameStats?.achievements ?? [];
+export async function getSchemaForGame(config: SteamApiConfig, appId: number): Promise<SteamAchievementSchema[]> {
+  return request<SteamAchievementSchema[]>('schema', { appId }, config);
 }
 
-export async function getPlayerAchievements(
-  config: SteamApiConfig,
-  appId: number,
-): Promise<SteamPlayerAchievement[]> {
-  validateCredentials(config);
-  const data = await request<PlayerAchievementsResponse>(
-    '/ISteamUserStats/GetPlayerAchievements/v1/',
-    {
-      key: config.apiKey.trim(),
-      steamid: config.steamId.trim(),
-      appid: appId,
-      l: 'french',
-    },
-    config.corsProxyUrl,
-  );
-
-  const playerStats = data.playerstats;
-  if (!playerStats?.success) {
-    throw new SteamApiError(playerStats?.error || 'Steam ne permet pas de lire les succès de ce jeu.');
-  }
-  return playerStats.achievements ?? [];
+export async function getPlayerAchievements(config: SteamApiConfig, appId: number): Promise<SteamPlayerAchievement[]> {
+  return request<SteamPlayerAchievement[]>('achievements', { steamId: config.steamId, appId }, config);
 }
 
 export async function testSteamConnection(config: SteamApiConfig): Promise<void> {

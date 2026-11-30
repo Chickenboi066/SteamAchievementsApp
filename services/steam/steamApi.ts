@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 export interface SteamApiConfig { steamId: string; backendUrl?: string; }
-export interface SteamOwnedGame { appid: number; name?: string; playtime_forever?: number; img_icon_url?: string; }
+export interface SteamOwnedGame { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number; img_icon_url?: string; }
 export interface SteamAchievementSchema { name: string; defaultvalue?: number; displayName?: string; hidden?: number; description?: string; icon?: string; icongray?: string; }
 export interface SteamPlayerAchievement { apiname: string; achieved: number; unlocktime: number; name?: string; description?: string; }
 export interface SteamPlayerSummary { steamid: string; personaname: string; avatarfull: string; profileurl: string; personastate: number; }

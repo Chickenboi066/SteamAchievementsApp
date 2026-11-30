@@ -4,7 +4,6 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
 import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
-import { getCommunityAchievementData, type CommunityAchievementData } from '@/services/steam/steamApi';
 
 const COLORS = { bg: '#101923', card: '#182635', border: '#2B4358', green: '#66C0F4', text: '#E5F1FA', muted: '#91A8BA', amber: '#FBBF24', red: '#F87171' };
 
@@ -15,7 +14,6 @@ export default function GameDetailsScreen() {
   const [custom, setCustom] = useState<CustomGameData>(createDefaultGameData(appId));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [communityAchievements, setCommunityAchievements] = useState<CommunityAchievementData[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -23,7 +21,6 @@ export default function GameDetailsScreen() {
       if (!active) return;
       setGame(library?.games.find((item) => item.appid === appId) ?? null);
       setCustom(data);
-      setCommunityAchievements(community);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [appId]);

@@ -53,11 +53,16 @@ export default function GamesScreen() {
       getSteamLibrary(),
       getAllCustomGameData(),
       AsyncStorage.getItem(LIBRARY_THEME_STORAGE_KEY),
-    ]).then(([library, data, savedTheme]) => {
+      AsyncStorage.getItem('steam-library-theme-default-v2'),
+    ]).then(([library, data, savedTheme, defaultVersion]) => {
       if (!active) return;
       setGames(library?.games ?? []);
       setCustom(data);
-      if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
+      if (!defaultVersion) {
+        setThemeId('steam');
+        void AsyncStorage.setItem(LIBRARY_THEME_STORAGE_KEY, 'steam');
+        void AsyncStorage.setItem('steam-library-theme-default-v2', '1');
+      } else if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
         setThemeId(savedTheme as LibraryThemeId);
       }
     }).finally(() => {

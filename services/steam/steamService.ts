@@ -57,8 +57,13 @@ export async function syncSteamLibrary(
 
       if (schema.length === 0) continue;
 
-      const unlocked = playerAchievements.filter((achievement) => achievement.achieved === 1);
-      if (unlocked.length < schema.length) continue;
+      const unlockedNames = new Set(
+        playerAchievements
+          .filter((achievement) => achievement.achieved === 1)
+          .map((achievement) => achievement.apiname),
+      );
+      const unlockedCount = schema.filter((achievement) => unlockedNames.has(achievement.name)).length;
+      if (unlockedCount !== schema.length) continue;
 
       const lastUnlock = getLastUnlock(playerAchievements);
       if (lastUnlock === 0) continue;
@@ -68,7 +73,7 @@ export async function syncSteamLibrary(
         appId: game.appid,
         name: gameName,
         totalAchievements: schema.length,
-        unlockedAchievements: unlocked.length,
+        unlockedAchievements: unlockedCount,
         lastAchievementUnlock: completionDate,
         completionDate: completionDate.slice(0, 10),
         achievements: playerAchievements,

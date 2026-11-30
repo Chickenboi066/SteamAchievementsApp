@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
@@ -111,7 +111,9 @@ export default function GameDetailsScreen() {
             return (
               <View key={achievement.name} style={styles.achievementRow}>
                 <View style={[styles.achievementIcon, isUnlocked && styles.achievementIconUnlocked]}>
-                  <Text style={styles.achievementIconText}>{isUnlocked ? '✓' : '🔒'}</Text>
+                  {!!(isUnlocked ? achievement.icon : achievement.icongray || achievement.icon) ? (
+                    <Image source={{ uri: isUnlocked ? achievement.icon : achievement.icongray || achievement.icon }} style={styles.achievementArtwork} resizeMode="contain" />
+                  ) : <Text style={styles.achievementIconText}>{isUnlocked ? '✓' : '🔒'}</Text>}
                 </View>
                 <View style={styles.achievementInfo}>
                   <Text style={styles.achievementName}>{achievement.displayName || achievement.name}</Text>
@@ -172,6 +174,7 @@ const styles = StyleSheet.create({
   achievementRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: COLORS.border },
   achievementIcon: { width: 34, height: 34, borderRadius: 8, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
   achievementIconUnlocked: { backgroundColor: '#19364B' },
+  achievementArtwork: { width: 34, height: 34, borderRadius: 7 },
   achievementIconText: { color: COLORS.green, fontSize: 15 },
   achievementInfo: { flex: 1, gap: 3 },
   achievementName: { color: COLORS.text, fontSize: 13, fontWeight: '700' },

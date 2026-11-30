@@ -13,6 +13,7 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import { syncSteamLibrary, type SteamLibrarySyncResult } from '@/services/steam/steamService';
 import type { SteamApiConfig } from '@/services/steam/steamApi';
+import { saveSteamLibrary } from '@/services/storage/steamLibraryStorage';
 
 const STORAGE_KEY = 'steam-achievements-credentials';
 const COLORS = {
@@ -120,6 +121,7 @@ export default function ProfileScreen() {
         setProgress({ current, total, game: game ?? '' });
         setStatus(total > 0 ? `Analyse de ${game ?? 'la bibliothèque'}…` : 'Lecture de la bibliothèque…');
       });
+      await saveSteamLibrary(result);
       setSyncResult(result);
       setStatus(`Synchronisation terminée — ${result.games.length} jeux analysés`);
     } catch (error) {

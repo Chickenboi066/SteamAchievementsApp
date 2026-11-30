@@ -70,7 +70,20 @@ export default function TabLayout() {
           title: 'Calendar',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'calendar', android: 'calendar-today', web: 'calendar' }}
+              name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }}
+              tintColor={color}
+              size={24}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="games"
+        options={{
+          title: 'Games',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'gamecontroller.fill', android: 'sports_esports', web: 'sports_esports' }}
               tintColor={color}
               size={24}
             />
@@ -83,7 +96,7 @@ export default function TabLayout() {
           title: 'Profile',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'person.crop.circle', android: 'account-circle', web: 'account-circle' }}
+              name={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
               tintColor={color}
               size={24}
             />

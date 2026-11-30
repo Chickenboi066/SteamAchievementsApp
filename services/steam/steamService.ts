@@ -5,7 +5,16 @@ import {
   type SteamApiConfig,
   type SteamOwnedGame,
   type SteamPlayerAchievement,
+  type SteamAchievementSchema,
 } from './steamApi';
+
+export interface SyncedSteamGame extends SteamOwnedGame {
+  achievements: SteamPlayerAchievement[];
+  achievementSchema: SteamAchievementSchema[];
+  unlockedAchievements: number;
+  totalAchievements: number;
+  completionDate?: string;
+}
 
 export interface CompletedSteamGame {
   appId: number;
@@ -18,7 +27,7 @@ export interface CompletedSteamGame {
 }
 
 export interface SteamLibrarySyncResult {
-  games: SteamOwnedGame[];
+  games: SyncedSteamGame[];
   completedGames: CompletedSteamGame[];
   failedGames: Array<{ appId: number; name: string; error: string }>;
   syncedAt: string;
@@ -31,31 +40,25 @@ function getLastUnlock(achievements: SteamPlayerAchievement[]): number {
   }, 0);
 }
 
-/**
- * Loads the owned games and checks each game's achievement schema against
- * the player's unlocked achievements. Games without a public/available
- * achievement schema are not considered 100% complete.
- */
 export async function syncSteamLibrary(
   config: SteamApiConfig,
   onProgress?: (completed: number, total: number, currentGame?: string) => void,
 ): Promise<SteamLibrarySyncResult> {
-  const games = await getOwnedGames(config);
+  const ownedGames = await getOwnedGames(config);
+  const games: SyncedSteamGame[] = [];
   const completedGames: CompletedSteamGame[] = [];
   const failedGames: SteamLibrarySyncResult['failedGames'] = [];
 
-  for (let index = 0; index < games.length; index += 1) {
-    const game = games[index];
-    const gameName = game.name || `App ${game.appid}`;
-    onProgress?.(index, games.length, gameName);
+  for (let index = 0; index < ownedGames.length; index += 1) {
+    const ownedGame = ownedGames[index];
+    const name = ownedGame.name || `App ${ownedGame.appid}`;
+    onProgress?.(index, ownedGames.length, name);
 
     try {
       const [schema, playerAchievements] = await Promise.all([
-        getSchemaForGame(config, game.appid),
-        getPlayerAchievements(config, game.appid),
+        getSchemaForGame(config, ownedGame.appid),
+        getPlayerAchievements(config, ownedGame.appid),
       ]);
-
-      if (schema.length === 0) continue;
 
       const unlockedNames = new Set(
         playerAchievements
@@ -63,30 +66,50 @@ export async function syncSteamLibrary(
           .map((achievement) => achievement.apiname),
       );
       const unlockedCount = schema.filter((achievement) => unlockedNames.has(achievement.name)).length;
-      if (unlockedCount !== schema.length) continue;
 
-      const lastUnlock = getLastUnlock(playerAchievements);
-      if (lastUnlock === 0) continue;
+      let completionDate: string | undefined;
+      if (schema.length > 0 && unlockedCount === schema.length) {
+        const lastUnlock = getLastUnlock(playerAchievements);
+        if (lastUnlock > 0) {
+          completionDate = new Date(lastUnlock * 1000).toISOString();
+          completedGames.push({
+            appId: ownedGame.appid,
+            name,
+            totalAchievements: schema.length,
+            unlockedAchievements: unlockedCount,
+            lastAchievementUnlock: completionDate,
+            completionDate: completionDate.slice(0, 10),
+            achievements: playerAchievements,
+          });
+        }
+      }
 
-      const completionDate = new Date(lastUnlock * 1000).toISOString();
-      completedGames.push({
-        appId: game.appid,
-        name: gameName,
-        totalAchievements: schema.length,
-        unlockedAchievements: unlockedCount,
-        lastAchievementUnlock: completionDate,
-        completionDate: completionDate.slice(0, 10),
+      games.push({
+        ...ownedGame,
+        name,
         achievements: playerAchievements,
+        achievementSchema: schema,
+        unlockedAchievements: unlockedCount,
+        totalAchievements: schema.length,
+        completionDate,
       });
     } catch (error) {
       failedGames.push({
-        appId: game.appid,
-        name: gameName,
+        appId: ownedGame.appid,
+        name,
         error: error instanceof Error ? error.message : 'Erreur inconnue',
+      });
+      games.push({
+        ...ownedGame,
+        name,
+        achievements: [],
+        achievementSchema: [],
+        unlockedAchievements: 0,
+        totalAchievements: 0,
       });
     }
 
-    onProgress?.(index + 1, games.length, gameName);
+    onProgress?.(index + 1, ownedGames.length, name);
   }
 
   return {

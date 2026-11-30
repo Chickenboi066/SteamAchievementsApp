@@ -100,8 +100,11 @@ export default function ProfileScreen() {
       Alert.alert('Backend non configuré', 'Définis EXPO_PUBLIC_BACKEND_URL dans les variables d’environnement du frontend.');
       return;
     }
-    const returnTo = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.location.origin}/profile?steamAuth=1`
+    // Always use the canonical production origin on web. Vercel Preview URLs
+    // are intentionally not used because the backend allowlist must match returnTo exactly.
+    const siteUrl = (process.env.EXPO_PUBLIC_SITE_URL || 'https://steam-achievements-ap.vercel.app').replace(/\\/$/, '');
+    const returnTo = Platform.OS === 'web'
+      ? `${siteUrl}/profile?steamAuth=1`
       : Linking.createURL('steam-auth');
     const authUrl = `${BACKEND_URL}/api/auth/steam?returnTo=${encodeURIComponent(returnTo)}`;
     setStatus('Ouverture de Steam…');

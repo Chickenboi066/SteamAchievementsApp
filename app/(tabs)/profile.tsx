@@ -101,7 +101,7 @@ export default function ProfileScreen() {
       return;
     }
     const returnTo = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.location.origin}/?steamAuth=1`
+      ? `${window.location.origin}/profile?steamAuth=1`
       : Linking.createURL('steam-auth');
     const authUrl = `${BACKEND_URL}/api/auth/steam?returnTo=${encodeURIComponent(returnTo)}`;
     setStatus('Ouverture de Steam…');

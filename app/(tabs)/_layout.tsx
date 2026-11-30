@@ -12,17 +12,17 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#3FB950',
-        tabBarInactiveTintColor: '#8A9B8F',
+        tabBarActiveTintColor: '#66C0F4',
+        tabBarInactiveTintColor: '#91A8BA',
         tabBarStyle: {
-          backgroundColor: '#16221B',
-          borderTopColor: '#23352A',
+          backgroundColor: '#182635',
+          borderTopColor: '#2B4358',
         },
         headerShown: useClientOnlyValue(false, true),
         headerStyle: {
-          backgroundColor: '#0D1410',
+          backgroundColor: '#101923',
         },
-        headerTintColor: '#E6F0E8',
+        headerTintColor: '#E5F1FA',
       }}>
       <Tabs.Screen
         name="index"

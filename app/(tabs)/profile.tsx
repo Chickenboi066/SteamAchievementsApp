@@ -23,12 +23,12 @@ const STORAGE_KEY = 'steam-achievements-steamid';
 const LEGACY_CREDENTIALS_KEY = 'steam-achievements-credentials';
 const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://steam-achievements-ap.vercel.app')).replace(/\/$/, '');
 const COLORS = {
-  background: '#0D1410',
-  card: '#16221B',
-  border: '#23352A',
-  accent: '#3FB950',
-  text: '#E6F0E8',
-  muted: '#91A397',
+  background: '#101923',
+  card: '#182635',
+  border: '#2B4358',
+  accent: '#66C0F4',
+  text: '#E5F1FA',
+  muted: '#91A8BA',
   danger: '#F87171',
 };
 

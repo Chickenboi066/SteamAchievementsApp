@@ -23,7 +23,7 @@ export const LIBRARY_THEMES: LibraryTheme[] = [
   { id: 'cyberpunk', name: 'Cyberpunk', description: 'Néon & contraste', background: '#100D18', surface: '#21172B', surfaceAlt: '#38203D', border: '#56304F', accent: '#F472D0', accentSoft: '#45213E', text: '#FFF0FC', muted: '#B99BB8', warning: '#F9D66B' },
 ];
 
-export const DEFAULT_LIBRARY_THEME: LibraryThemeId = 'emerald';
+export const DEFAULT_LIBRARY_THEME: LibraryThemeId = 'steam';
 export const LIBRARY_THEME_STORAGE_KEY = 'steam-achievements-library-theme';
 
 export function getLibraryTheme(id: LibraryThemeId): LibraryTheme {

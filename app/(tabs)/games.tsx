@@ -53,11 +53,16 @@ export default function GamesScreen() {
       getSteamLibrary(),
       getAllCustomGameData(),
       AsyncStorage.getItem(LIBRARY_THEME_STORAGE_KEY),
-    ]).then(([library, data, savedTheme]) => {
+      AsyncStorage.getItem('steam-library-theme-default-v2'),
+    ]).then(([library, data, savedTheme, defaultVersion]) => {
       if (!active) return;
       setGames(library?.games ?? []);
       setCustom(data);
-      if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
+      if (!defaultVersion) {
+        setThemeId('steam');
+        void AsyncStorage.setItem(LIBRARY_THEME_STORAGE_KEY, 'steam');
+        void AsyncStorage.setItem('steam-library-theme-default-v2', '1');
+      } else if (savedTheme && LIBRARY_THEMES.some((item) => item.id === savedTheme)) {
         setThemeId(savedTheme as LibraryThemeId);
       }
     }).finally(() => {
@@ -126,6 +131,9 @@ export default function GamesScreen() {
 
   const openGame = (appId: number) =>
     router.push({ pathname: '/game/[id]', params: { id: String(appId) } });
+
+  const openCategory = (category: string) =>
+    router.push({ pathname: '/category/[category]', params: { category } });
 
   if (loading) {
     return (
@@ -253,11 +261,11 @@ export default function GamesScreen() {
             </Pressable>
           )}
 
-          <GameRail title="Reprendre ma progression" subtitle="Tes jeux déjà commencés" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="Jeux abandonnés" subtitle={`Aucune activité depuis plus de ${30} jours`} games={abandoned} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="À découvrir" subtitle="Les jeux jamais lancés" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="En cours" subtitle="Tes jeux récemment lancés" category="playing" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" category="nearly" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" category="completed" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="Jeux abandonnés" subtitle="Sans activité depuis plus de 30 jours" category="abandoned" games={abandoned} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
+          <GameRail title="À découvrir" subtitle="Les jeux jamais lancés" category="backlog" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
         </>
       )}
     </ScrollView>
@@ -265,14 +273,16 @@ export default function GamesScreen() {
 }
 
 function GameRail({
-  title, subtitle, games, theme, cardWidth, onOpen,
+  title, subtitle, category, games, theme, cardWidth, onOpen, onSeeAll,
 }: {
   title: string;
   subtitle: string;
+  category: string;
   games: SyncedSteamGame[];
   theme: ReturnType<typeof getLibraryTheme>;
   cardWidth: number;
   onOpen: (appId: number) => void;
+  onSeeAll: (category: string) => void;
 }) {
   if (games.length === 0) return null;
   return (
@@ -282,7 +292,7 @@ function GameRail({
           <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.muted }]}>{subtitle}</Text>
         </View>
-        <Text style={[styles.railCount, { color: theme.accent }]}>{games.length}</Text>
+        <Pressable onPress={() => onSeeAll(category)} accessibilityRole="button" accessibilityLabel={`Voir tous les jeux de la catégorie ${title}`} style={styles.seeAll}><Text style={[styles.railCount, { color: theme.accent }]}>{games.length}</Text><Text style={[styles.seeAllArrow, { color: theme.accent }]}>›</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railList}>
         {games.map((game) => (
@@ -319,9 +329,10 @@ function PosterCard({
       <View style={styles.posterOverlay}>
         <Text style={styles.posterName} numberOfLines={2}>{game.name}</Text>
         <View style={styles.posterProgressRow}>
-          <Text style={[styles.posterPercent, { color: complete ? theme.accent : '#FFFFFF' }]}>
-            {complete ? '✓ 100 %' : game.totalAchievements > 0 ? `${percent} %` : 'N/D'}
-          </Text>
+          <View style={styles.posterPercentWrap}>
+            {complete && <Image source={{ uri: 'https://store.steampowered.com/favicon.ico' }} style={styles.steamCompleteIcon} resizeMode="contain" />}
+            <Text style={[styles.posterPercent, { color: complete ? theme.accent : '#FFFFFF' }]}>{complete ? '100 %' : game.totalAchievements > 0 ? `${percent} %` : 'N/D'}</Text>
+          </View>
           <Text style={styles.posterFraction}>
             {game.totalAchievements > 0 ? `${game.unlockedAchievements}/${game.totalAchievements}` : 'Succès N/D'}
           </Text>
@@ -370,6 +381,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: '900' },
   sectionSubtitle: { fontSize: 10, marginTop: 3 },
   railCount: { fontSize: 12, fontWeight: '900' },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 4, paddingVertical: 4 },
+  seeAllArrow: { fontSize: 27, lineHeight: 28, fontWeight: '300' },
   railList: { gap: 12, paddingBottom: 4 },
   poster: { height: 238, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   posterImage: { width: '100%', height: '100%' },
@@ -377,6 +390,8 @@ const styles = StyleSheet.create({
   posterName: { color: '#FFFFFF', fontSize: 11, fontWeight: '900', minHeight: 28 },
   posterProgressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   posterPercent: { fontSize: 10, fontWeight: '900' },
+  posterPercentWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  steamCompleteIcon: { width: 13, height: 13 },
   posterFraction: { color: '#CAD3DC', fontSize: 8 },
   progressTrack: { height: 3, backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },

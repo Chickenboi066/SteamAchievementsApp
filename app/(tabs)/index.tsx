@@ -62,10 +62,10 @@ export default function ShowcaseScreen() {
       setCustom(customData);
       setSteamId(id);
 
-      const byDate = new Map<string, string[]>();
+      const byDate = new Map<string, Array<{ name: string; appId: number }>>();
       (library?.completedGames ?? []).forEach((game) => {
         const names = byDate.get(game.completionDate) ?? [];
-        names.push(game.name);
+        names.push({ name: game.name, appId: game.appId });
         byDate.set(game.completionDate, names);
       });
       setCompletions(Array.from(byDate, ([date, names]) => ({ date, games: names })));
@@ -107,7 +107,7 @@ export default function ShowcaseScreen() {
   const totalHours = Math.floor(totalMinutes / 60);
   const backlogCount = games.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog').length;
   const reviewCount = Object.values(custom).filter((data) => data.rating20 !== null || data.review.trim().length > 0).length;
-  const missableCount = games.filter((game) => custom[String(game.appid)]?.isMissable).length;
+  const missableCount = games.filter((game) => custom[String(game.appid)]?.isMissable || game.communityAchievements?.some((achievement) => achievement.isMissable)).length;
 
   const launchedThisYear = games.filter((game) => {
     if (!('rtime_last_played' in game) || typeof game.rtime_last_played !== 'number') return false;

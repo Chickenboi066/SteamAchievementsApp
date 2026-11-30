@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { getAllCustomGameData, type CustomGameData } from '@/services/storage/customGameData';
-import type { SyncedSteamGame } from '@/services/steam/steamService';
+import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
 import {
   DEFAULT_LIBRARY_THEME,
   getLibraryTheme,
@@ -23,7 +23,7 @@ import {
   type LibraryThemeId,
 } from '@/constants/libraryThemes';
 
-type Filter = 'all' | 'completed' | 'playing' | 'backlog' | 'missable';
+type Filter = 'all' | 'completed' | 'playing' | 'abandoned' | 'backlog' | 'missable';
 
 function isComplete(game: SyncedSteamGame): boolean {
   return game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements;
@@ -78,11 +78,12 @@ export default function GamesScreen() {
   const matches = useMemo(() => games.filter((game) => {
     const extra = custom[String(game.appid)];
     const matchesSearch = (game.name ?? '').toLowerCase().includes(query.trim().toLowerCase());
-    const status = extra?.status ?? 'backlog';
+    const status = getAutomaticGameStatus(game);
     const matchesFilter =
       filter === 'all' ||
       (filter === 'completed' && isComplete(game)) ||
       (filter === 'playing' && status === 'playing') ||
+      (filter === 'abandoned' && status === 'abandoned') ||
       (filter === 'backlog' && status === 'backlog') ||
       (filter === 'missable' && Boolean(extra?.isMissable));
     return matchesSearch && matchesFilter;
@@ -95,8 +96,7 @@ export default function GamesScreen() {
   const completed = useMemo(() => games.filter(isComplete), [games]);
   const playing = useMemo(
     () => sortedByPlaytime.filter((game) => {
-      const status = custom[String(game.appid)]?.status;
-      return !isComplete(game) && (status === 'playing' || game.unlockedAchievements > 0 || (game.playtime_forever ?? 0) > 0);
+      return getAutomaticGameStatus(game) === 'playing';
     }),
     [sortedByPlaytime, custom],
   );
@@ -106,8 +106,12 @@ export default function GamesScreen() {
     [games],
   );
   const backlog = useMemo(
-    () => sortedByPlaytime.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog' && !isComplete(game) && game.unlockedAchievements === 0 && (game.playtime_forever ?? 0) === 0),
+    () => sortedByPlaytime.filter((game) => getAutomaticGameStatus(game) === 'backlog'),
     [sortedByPlaytime, custom],
+  );
+  const abandoned = useMemo(
+    () => sortedByPlaytime.filter((game) => getAutomaticGameStatus(game) === 'abandoned'),
+    [sortedByPlaytime],
   );
   const featured = sortedByPlaytime[0] ?? games[0];
 
@@ -115,7 +119,8 @@ export default function GamesScreen() {
     { key: 'all', label: 'Tout voir' },
     { key: 'playing', label: 'En cours' },
     { key: 'completed', label: '100 %' },
-    { key: 'backlog', label: 'À terminer' },
+    { key: 'abandoned', label: 'Abandonnés' },
+    { key: 'backlog', label: 'À faire' },
     { key: 'missable', label: 'Missables' },
   ];
 
@@ -251,7 +256,8 @@ export default function GamesScreen() {
           <GameRail title="Reprendre ma progression" subtitle="Tes jeux déjà commencés" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
           <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
           <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
-          <GameRail title="À découvrir / terminer" subtitle="Ton backlog Steam" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="Jeux abandonnés" subtitle={`Aucune activité depuis plus de ${30} jours`} games={abandoned} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
+          <GameRail title="À découvrir" subtitle="Les jeux jamais lancés" games={backlog} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} />
         </>
       )}
     </ScrollView>

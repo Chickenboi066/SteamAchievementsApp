@@ -2,14 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
-import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type GameStatus, type TopCategory } from '@/services/storage/customGameData';
-import type { SyncedSteamGame } from '@/services/steam/steamService';
+import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
+import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
 
 const COLORS = { bg: '#0D1410', card: '#16221B', border: '#23352A', green: '#3FB950', text: '#E6F0E8', muted: '#91A397', amber: '#FBBF24', red: '#F87171' };
-const STATUSES: Array<{ value: GameStatus; label: string }> = [
-  { value: 'playing', label: 'En cours' }, { value: 'backlog', label: 'À faire' },
-  { value: 'completed', label: 'Terminé' }, { value: 'abandoned', label: 'Abandonné' },
-];
 
 export default function GameDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,6 +41,9 @@ export default function GameDetailsScreen() {
   const percent = game.totalAchievements > 0 ? Math.round((game.unlockedAchievements / game.totalAchievements) * 100) : 0;
   const playtime = Math.round((game.playtime_forever ?? 0) / 60);
   const headerImage = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`;
+  const automaticStatus = getAutomaticGameStatus(game);
+  const statusLabels = { playing: 'En cours', backlog: 'À faire', completed: 'Terminé', abandoned: 'Abandonné' };
+  const lastPlayed = game.rtime_last_played ? new Date(game.rtime_last_played * 1000).toLocaleDateString('fr-CA') : 'Date inconnue';
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -76,14 +75,8 @@ export default function GameDetailsScreen() {
           </View>
           <Switch value={custom.isMissable} onValueChange={(value) => updateCustom({ ...custom, isMissable: value })} trackColor={{ false: COLORS.border, true: '#276C38' }} thumbColor={custom.isMissable ? COLORS.green : '#AAB5AC'} />
         </View>
-        <Text style={styles.label}>Statut</Text>
-        <View style={styles.statusRow}>
-          {STATUSES.map((status) => (
-            <Pressable key={status.value} onPress={() => updateCustom({ ...custom, status: status.value })} style={[styles.statusButton, custom.status === status.value && styles.statusSelected]}>
-              <Text style={[styles.statusText, custom.status === status.value && styles.statusTextSelected]}>{status.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Text style={styles.label}>Statut automatique : {statusLabels[automaticStatus]}</Text>
+        <Text style={styles.hint}>Dernière utilisation Steam : {lastPlayed}. Le statut est calculé automatiquement selon cette date.</Text>
         <Text style={styles.label}>Note personnelle : {custom.rating20 ?? '—'} / 20</Text>
         <View style={styles.statusRow}>
           {Array.from({ length: 11 }, (_, index) => index * 2).map((value) => (

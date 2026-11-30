@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { syncSteamLibrary, type SteamLibrarySyncResult } from '@/services/steam/steamService';
 import { resolveSteamProfile, type SteamApiConfig } from '@/services/steam/steamApi';
 import { saveSteamLibrary } from '@/services/storage/steamLibraryStorage';

@@ -17,7 +17,7 @@ export default function GameDetailsScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getSteamLibrary(), getCustomGameData(appId), getCommunityAchievementData(appId)]).then(([library, data, community]) => {
+    Promise.all([getSteamLibrary(), getCustomGameData(appId)]).then(([library, data]) => {
       if (!active) return;
       setGame(library?.games.find((item) => item.appid === appId) ?? null);
       setCustom(data);\n      setCommunityAchievements(community);
@@ -25,7 +25,7 @@ export default function GameDetailsScreen() {
     return () => { active = false; };
   }, [appId]);
 
-  const communityByName = useMemo(() => new Map(communityAchievements.map((achievement) => [achievement.apiname, achievement])), [communityAchievements]);\n\n  const unlockedByName = useMemo(() => new Map(
+  const communityByName = useMemo(() => new Map((game?.communityAchievements ?? []).map((achievement) => [achievement.apiname, achievement])), [game]);\n\n  const unlockedByName = useMemo(() => new Map(
     (game?.achievements ?? []).map((achievement) => [achievement.apiname, achievement]),
   ), [game]);
 

@@ -55,10 +55,11 @@ export default function CategoryScreen() {
     }
   }, [games, categoryId]);
 
-  const columns = width >= 700 ? 3 : width >= 430 ? 2 : 2;
-  const horizontalPadding = width >= 700 ? 30 : 18;
+  const layoutWidth = Math.min(width, 1240);
+  const columns = layoutWidth >= 700 ? 3 : 2;
+  const horizontalPadding = layoutWidth >= 700 ? 30 : 18;
   const gap = 14;
-  const cardWidth = Math.max(110, (width - horizontalPadding * 2 - gap * (columns - 1)) / columns);
+  const cardWidth = Math.max(110, (layoutWidth - horizontalPadding * 2 - gap * (columns - 1)) / columns);
 
   if (loading) return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={theme.accent} size="large" /></View>;
 

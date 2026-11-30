@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -30,15 +31,11 @@ const STEAM_ID_KEY = 'steam-achievements-steamid';
 const CURRENT_YEAR = new Date().getFullYear();
 
 async function readSteamId(): Promise<string> {
-  if (PlatformOSIsWeb()) {
+  if (Platform.OS === 'web') {
     return typeof window !== 'undefined' ? window.localStorage.getItem(STEAM_ID_KEY) ?? '' : '';
   }
   return (await SecureStore.getItemAsync(STEAM_ID_KEY)) ?? '';
 }
-function PlatformOSIsWeb(): boolean {
-  return typeof document !== 'undefined';
-}
-
 export default function ShowcaseScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -245,7 +242,7 @@ export default function ShowcaseScreen() {
 
 function StatCard({ icon, value, label, isWide }: { icon: string; value: string; label: string; isWide: boolean }) {
   return (
-    <View style={[styles.statCard, { flexBasis: isWide ? '15.5%' : '31%' }]}>
+    <View style={[styles.statCard, { flexBasis: isWide ? '14.5%' : '29%' }]}>
       <Text style={styles.statIcon}>{icon}</Text>
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
@@ -259,7 +256,7 @@ function QuickTile({
   icon: string; title: string; subtitle: string; count?: number; onPress: () => void; isWide: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.quickTile, { flexBasis: isWide ? '23.5%' : '48%' }]}>
+    <Pressable onPress={onPress} style={[styles.quickTile, { flexBasis: isWide ? '22%' : '46%' }]}>
       <View style={styles.quickTileTop}>
         <Text style={styles.quickIcon}>{icon}</Text>
         {count !== undefined && <Text style={styles.quickCount}>{count}</Text>}

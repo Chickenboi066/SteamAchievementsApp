@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export interface SteamApiConfig {
   steamId: string;
   backendUrl?: string;
@@ -35,10 +37,16 @@ export class SteamApiError extends Error {
   }
 }
 
+const PRODUCTION_BACKEND_URL = 'https://steam-achievements-ap.vercel.app';
+
 function getBackendUrl(config?: SteamApiConfig): string {
-  const base = (config?.backendUrl || process.env.EXPO_PUBLIC_BACKEND_URL || '').trim().replace(/\/$/, '');
-  if (!base) throw new SteamApiError('Le backend n’est pas configuré. Définis EXPO_PUBLIC_BACKEND_URL.');
-  return base;
+  const configured = (config?.backendUrl || process.env.EXPO_PUBLIC_BACKEND_URL || '').trim();
+  const base = configured || (
+    Platform.OS === 'web'
+      ? (typeof window !== 'undefined' ? window.location.origin : PRODUCTION_BACKEND_URL)
+      : PRODUCTION_BACKEND_URL
+  );
+  return base.replace(/\/$/, '');
 }
 
 async function request<T>(action: string, params: Record<string, string | number> = {}, config?: SteamApiConfig): Promise<T> {

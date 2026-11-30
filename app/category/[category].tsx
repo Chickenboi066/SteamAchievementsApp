@@ -6,13 +6,14 @@ import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
 import { DEFAULT_LIBRARY_THEME, getLibraryTheme, LIBRARY_THEME_STORAGE_KEY, LIBRARY_THEMES, type LibraryThemeId } from '@/constants/libraryThemes';
 
-type CategoryId = 'playing' | 'nearly' | 'completed' | 'abandoned' | 'backlog';
+type CategoryId = 'playing' | 'nearly' | 'completed' | 'abandoned' | 'backlog' | 'moment';
 const CATEGORY_LABELS: Record<CategoryId, string> = {
   playing: 'En cours',
   nearly: 'Plus qu’un effort',
   completed: 'Mes 100 %',
   abandoned: 'Jeux abandonnés',
   backlog: 'À découvrir',
+  moment: 'Jeu du moment',
 };
 
 function isComplete(game: SyncedSteamGame) {
@@ -51,6 +52,7 @@ export default function CategoryScreen() {
       case 'abandoned': return ordered.filter((game) => getAutomaticGameStatus(game) === 'abandoned');
       case 'backlog': return ordered.filter((game) => getAutomaticGameStatus(game) === 'backlog');
       case 'nearly': return ordered.filter((game) => getProgress(game) >= 75 && !isComplete(game)).sort((a, b) => getProgress(b) - getProgress(a));
+      case 'moment': { const cutoff = Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000); const now = Math.floor(Date.now() / 1000); return ordered.filter((game) => (game.rtime_last_played ?? 0) >= cutoff && (game.rtime_last_played ?? 0) <= now).sort((a, b) => (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0)); }
       default: return [];
     }
   }, [games, categoryId]);

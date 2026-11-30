@@ -66,6 +66,7 @@ export default function GamesScreen() {
         <Text style={styles.emptyText}>Aucun jeu ne correspond à cette recherche.</Text>
       ) : visibleGames.map((game) => {
         const extra = custom[String(game.appid)];
+        const difficulty = extra?.difficulty ?? 5;
         const complete = game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements;
         const progress = game.totalAchievements > 0 ? `${game.unlockedAchievements}/${game.totalAchievements}` : 'Succès indisponibles';
         return (
@@ -75,7 +76,7 @@ export default function GamesScreen() {
               <Text numberOfLines={2} style={styles.gameName}>{game.name}</Text>
               <Text style={styles.progress}>{progress} succès {complete ? '· 100%' : ''}</Text>
               <View style={styles.badges}>
-                {extra?.difficulty && <Text style={styles.badge}>Difficulté {extra.difficulty}/10</Text>}
+                <Text style={styles.badge}>Difficulté {difficulty}/10</Text>
                 {extra?.isMissable && <Text style={styles.missable}>Missable</Text>}
               </View>
             </View>

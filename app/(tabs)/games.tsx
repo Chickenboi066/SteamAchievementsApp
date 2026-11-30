@@ -23,7 +23,7 @@ import {
   type LibraryThemeId,
 } from '@/constants/libraryThemes';
 
-type Filter = 'all' | 'completed' | 'playing' | 'abandoned' | 'backlog' | 'missable';
+type Filter = 'all' | 'completed' | 'playing' | 'abandoned' | 'backlog' | 'missable' | 'moment';
 
 function isComplete(game: SyncedSteamGame): boolean {
   return game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements;
@@ -80,6 +80,8 @@ export default function GamesScreen() {
     }
   };
 
+  const twoWeeksAgo = Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000);
+
   const matches = useMemo(() => games.filter((game) => {
     const extra = custom[String(game.appid)];
     const matchesSearch = (game.name ?? '').toLowerCase().includes(query.trim().toLowerCase());
@@ -90,7 +92,8 @@ export default function GamesScreen() {
       (filter === 'playing' && status === 'playing') ||
       (filter === 'abandoned' && status === 'abandoned') ||
       (filter === 'backlog' && status === 'backlog') ||
-      (filter === 'missable' && Boolean(extra?.isMissable));
+      (filter === 'missable' && (Boolean(extra?.isMissable) || Boolean(game.communityAchievements?.some((achievement) => achievement.isMissable)))) ||
+      (filter === 'moment' && (game.rtime_last_played ?? 0) >= twoWeeksAgo);
     return matchesSearch && matchesFilter;
   }), [games, custom, query, filter]);
 
@@ -118,6 +121,12 @@ export default function GamesScreen() {
     () => sortedByPlaytime.filter((game) => getAutomaticGameStatus(game) === 'abandoned'),
     [sortedByPlaytime],
   );
+  const momentGames = useMemo(
+    () => [...games]
+      .filter((game) => (game.rtime_last_played ?? 0) >= twoWeeksAgo && (game.rtime_last_played ?? 0) <= Math.floor(Date.now() / 1000))
+      .sort((a, b) => (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0)),
+    [games],
+  );
   const featured = sortedByPlaytime[0] ?? games[0];
 
   const filters: Array<{ key: Filter; label: string }> = [
@@ -127,6 +136,7 @@ export default function GamesScreen() {
     { key: 'abandoned', label: 'Abandonnés' },
     { key: 'backlog', label: 'À faire' },
     { key: 'missable', label: 'Missables' },
+    { key: 'moment', label: 'Jeu du moment' },
   ];
 
   const openGame = (appId: number) =>
@@ -261,6 +271,7 @@ export default function GamesScreen() {
             </Pressable>
           )}
 
+          <GameRail title="Jeu du moment" subtitle="Lancé au cours des 14 derniers jours" category="moment" games={momentGames} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
           <GameRail title="En cours" subtitle="Tes jeux récemment lancés" category="playing" games={playing} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
           <GameRail title="Plus qu'un effort" subtitle="Les jeux proches du 100 %" category="nearly" games={nearlyComplete} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />
           <GameRail title="Mes 100 %" subtitle="Les jeux terminés à 100 %" category="completed" games={completed} theme={theme} cardWidth={compact ? 126 : 156} onOpen={openGame} onSeeAll={openCategory} />

@@ -11,7 +11,7 @@ export default function TopsScreen(){
  const router=useRouter();const [tab,setTab]=useState<Tab>('platines');const [games,setGames]=useState<SyncedSteamGame[]>([]);const [custom,setCustom]=useState<Record<string,CustomGameData>>({});const [loading,setLoading]=useState(true);
  useEffect(()=>{Promise.all([getSteamLibrary(),getAllCustomGameData()]).then(([lib,data])=>{setGames(lib?.games??[]);setCustom(data);}).finally(()=>setLoading(false));},[]);
  const completed=useMemo(()=>games.filter(g=>g.totalAchievements>0&&g.unlockedAchievements===g.totalAchievements).sort((a,b)=>(b.completionDate??'').localeCompare(a.completionDate??'')),[games]);
- const ranked=(category:string)=>games.filter(g=>custom[String(g.appid)]?.topCategory===category).sort((a,b)=>(custom[String(b.appid)]?.difficulty??0)-(custom[String(a.appid)]?.difficulty??0));
+ const ranked=(category:string)=>games.filter(g=>custom[String(g.appid)]?.topCategory===category).sort((a,b)=>category==='disappointing'?(custom[String(a.appid)]?.rating20??21)-(custom[String(b.appid)]?.rating20??21):category==='favorite'?(custom[String(b.appid)]?.rating20??0)-(custom[String(a.appid)]?.rating20??0):(custom[String(b.appid)]?.difficulty??0)-(custom[String(a.appid)]?.difficulty??0));
  const reviewed=games.filter(g=>custom[String(g.appid)]?.rating20!==null&&custom[String(g.appid)]?.rating20!==undefined).sort((a,b)=>(custom[String(b.appid)]?.rating20??0)-(custom[String(a.appid)]?.rating20??0));
  const open=(id:number)=>router.push({pathname:'/game/[id]',params:{id:String(id)}});
  if(loading)return <View style={s.center}><ActivityIndicator color={C.green}/></View>;

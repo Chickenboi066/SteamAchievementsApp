@@ -38,8 +38,14 @@ export async function createSignedState(returnTo: string): Promise<string> {
 export async function verifySignedState(token: string): Promise<{ returnTo: string; exp: number } | null> {
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
-  const expected = await sign(payload);
-  if (signature !== expected) return null;
+  let valid = false;
+  try {
+    const key = await crypto.subtle.importKey('raw', encoder.encode(secret()), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(signature), encoder.encode(payload));
+  } catch {
+    return null;
+  }
+  if (!valid) return null;
   try {
     const decoded = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as { returnTo: string; exp: number };
     if (!decoded.returnTo || decoded.exp < Date.now()) return null;

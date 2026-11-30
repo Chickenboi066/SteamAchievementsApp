@@ -102,7 +102,7 @@ export default function ProfileScreen() {
     }
     // Always use the canonical production origin on web. Vercel Preview URLs
     // are intentionally not used because the backend allowlist must match returnTo exactly.
-    const siteUrl = (process.env.EXPO_PUBLIC_SITE_URL || 'https://steam-achievements-ap.vercel.app').replace(/\\/$/, '');
+    const siteUrl = (process.env.EXPO_PUBLIC_SITE_URL || 'https://steam-achievements-ap.vercel.app').replace(/\/$/, '');
     const returnTo = Platform.OS === 'web'
       ? `${siteUrl}/profile?steamAuth=1`
       : Linking.createURL('steam-auth');

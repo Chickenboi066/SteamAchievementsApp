@@ -62,10 +62,10 @@ export default function ShowcaseScreen() {
       setCustom(customData);
       setSteamId(id);
 
-      const byDate = new Map<string, string[]>();
+      const byDate = new Map<string, Array<{ name: string; appId: number }>>();
       (library?.completedGames ?? []).forEach((game) => {
         const names = byDate.get(game.completionDate) ?? [];
-        names.push(game.name);
+        names.push({ name: game.name, appId: game.appId });
         byDate.set(game.completionDate, names);
       });
       setCompletions(Array.from(byDate, ([date, names]) => ({ date, games: names })));

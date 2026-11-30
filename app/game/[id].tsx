@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, ImageBackground, Pressable, ScrollView, Style
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
-import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
+import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';\nimport { getCommunityAchievementData, type CommunityAchievementData } from '@/services/steam/steamApi';
 
 const COLORS = { bg: '#101923', card: '#182635', border: '#2B4358', green: '#66C0F4', text: '#E5F1FA', muted: '#91A8BA', amber: '#FBBF24', red: '#F87171' };
 
@@ -13,19 +13,19 @@ export default function GameDetailsScreen() {
   const [game, setGame] = useState<SyncedSteamGame | null>(null);
   const [custom, setCustom] = useState<CustomGameData>(createDefaultGameData(appId));
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false);\n  const [communityAchievements, setCommunityAchievements] = useState<CommunityAchievementData[]>([]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getSteamLibrary(), getCustomGameData(appId)]).then(([library, data]) => {
+    Promise.all([getSteamLibrary(), getCustomGameData(appId), getCommunityAchievementData(appId)]).then(([library, data, community]) => {
       if (!active) return;
       setGame(library?.games.find((item) => item.appid === appId) ?? null);
-      setCustom(data);
+      setCustom(data);\n      setCommunityAchievements(community);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [appId]);
 
-  const unlockedByName = useMemo(() => new Map(
+  const communityByName = useMemo(() => new Map(communityAchievements.map((achievement) => [achievement.apiname, achievement])), [communityAchievements]);\n\n  const unlockedByName = useMemo(() => new Map(
     (game?.achievements ?? []).map((achievement) => [achievement.apiname, achievement]),
   ), [game]);
 
@@ -107,7 +107,7 @@ export default function GameDetailsScreen() {
           game.achievementSchema.map((achievement) => {
             const playerAchievement = unlockedByName.get(achievement.name);
             const isUnlocked = playerAchievement?.achieved === 1;
-            const isFlagged = custom.missableAchievements.includes(achievement.name);
+            const communityInfo = communityByName.get(achievement.name);\n            const isCommunityMissable = communityInfo?.isMissable === true;\n            const isFlagged = custom.missableAchievements.includes(achievement.name) || isCommunityMissable;
             return (
               <View key={achievement.name} style={styles.achievementRow}>
                 <View style={[styles.achievementIcon, isUnlocked && styles.achievementIconUnlocked]}>
@@ -117,7 +117,7 @@ export default function GameDetailsScreen() {
                 </View>
                 <View style={styles.achievementInfo}>
                   <Text style={styles.achievementName}>{achievement.displayName || achievement.name}</Text>
-                  {!!achievement.description && <Text style={styles.achievementDescription}>{achievement.description}</Text>}
+                  {!!achievement.description && <Text style={styles.achievementDescription}>{achievement.description}</Text>}\n                  {isCommunityMissable && <View style={styles.communityMissableBadge}><Text style={styles.communityMissableText}>MISSABLE · COMMUNAUTÉ</Text></View>}\n                  {!!communityInfo?.hint && isCommunityMissable && <Text style={styles.communityHint}>{communityInfo.hint}</Text>}
                   <Text style={[styles.achievementState, isUnlocked && { color: COLORS.green }]}>
                     {isUnlocked
                       ? `Débloqué le ${new Date((playerAchievement?.unlocktime ?? 0) * 1000).toLocaleDateString('fr-CA')}`
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   achievementDescription: { color: COLORS.muted, fontSize: 11, lineHeight: 16 },
   achievementState: { color: COLORS.muted, fontSize: 10 },
   flagButton: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 7 },
-  flagButtonActive: { borderColor: COLORS.amber, backgroundColor: '#3A3018' },
+  flagButtonActive: { borderColor: COLORS.amber, backgroundColor: '#3A3018' },\n  communityFlagButton: { borderColor: COLORS.red, backgroundColor: '#402126' },\n  communityMissableBadge: { alignSelf: 'flex-start', backgroundColor: '#402126', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3 },\n  communityMissableText: { color: COLORS.red, fontSize: 8, fontWeight: '900' },\n  communityHint: { color: COLORS.amber, fontSize: 10, lineHeight: 15 },
   flagText: { color: COLORS.muted, fontSize: 9, fontWeight: '700' },
   flagTextActive: { color: COLORS.amber },
   empty: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },

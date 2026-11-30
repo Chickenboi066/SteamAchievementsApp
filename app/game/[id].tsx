@@ -5,7 +5,7 @@ import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
 import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
 
-const COLORS = { bg: '#0D1410', card: '#16221B', border: '#23352A', green: '#3FB950', text: '#E6F0E8', muted: '#91A397', amber: '#FBBF24', red: '#F87171' };
+const COLORS = { bg: '#101923', card: '#182635', border: '#2B4358', green: '#66C0F4', text: '#E5F1FA', muted: '#91A8BA', amber: '#FBBF24', red: '#F87171' };
 
 export default function GameDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -73,7 +73,7 @@ export default function GameDetailsScreen() {
             <Text style={styles.label}>Succès manquables (Missable)</Text>
             <Text style={styles.hint}>Ce jeu contient des succès que l'on peut rater.</Text>
           </View>
-          <Switch value={custom.isMissable} onValueChange={(value) => updateCustom({ ...custom, isMissable: value })} trackColor={{ false: COLORS.border, true: '#276C38' }} thumbColor={custom.isMissable ? COLORS.green : '#AAB5AC'} />
+          <Switch value={custom.isMissable} onValueChange={(value) => updateCustom({ ...custom, isMissable: value })} trackColor={{ false: COLORS.border, true: '#285B7A' }} thumbColor={custom.isMissable ? COLORS.green : '#AAB5AC'} />
         </View>
         <Text style={styles.label}>Statut automatique : {statusLabels[automaticStatus]}</Text>
         <Text style={styles.hint}>Dernière utilisation Steam : {lastPlayed}. Le statut est calculé automatiquement selon cette date.</Text>
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   heroImage: { borderRadius: 15, opacity: 0.9 },
   heroOverlay: { backgroundColor: 'rgba(0,0,0,0.62)', padding: 16, gap: 5, borderBottomLeftRadius: 15, borderBottomRightRadius: 15 },
   heroTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
-  heroMeta: { color: '#E6F0E8', fontSize: 12 },
+  heroMeta: { color: '#E5F1FA', fontSize: 12 },
   card: { backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 14, padding: 16, gap: 12 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
@@ -159,19 +159,19 @@ const styles = StyleSheet.create({
   hint: { color: COLORS.muted, fontSize: 11, lineHeight: 17 },
   difficultyRow: { flexDirection: 'row', gap: 5 },
   difficultyButton: { flex: 1, paddingVertical: 9, borderRadius: 7, backgroundColor: COLORS.bg, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border },
-  difficultySelected: { backgroundColor: '#1D3A26', borderColor: COLORS.green },
+  difficultySelected: { backgroundColor: '#19364B', borderColor: COLORS.green },
   difficultyText: { color: COLORS.muted, fontSize: 12, fontWeight: '700' },
   difficultyTextSelected: { color: COLORS.green },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 5 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   statusButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border },
-  statusSelected: { backgroundColor: '#1D3A26', borderColor: COLORS.green },
+  statusSelected: { backgroundColor: '#19364B', borderColor: COLORS.green },
   statusText: { color: COLORS.muted, fontSize: 11, fontWeight: '600' },
   statusTextSelected: { color: COLORS.green },
   notes: { minHeight: 95, textAlignVertical: 'top', color: COLORS.text, backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border, borderRadius: 9, padding: 12, fontSize: 13 },
   achievementRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: COLORS.border },
   achievementIcon: { width: 34, height: 34, borderRadius: 8, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
-  achievementIconUnlocked: { backgroundColor: '#1D3A26' },
+  achievementIconUnlocked: { backgroundColor: '#19364B' },
   achievementIconText: { color: COLORS.green, fontSize: 15 },
   achievementInfo: { flex: 1, gap: 3 },
   achievementName: { color: COLORS.text, fontSize: 13, fontWeight: '700' },

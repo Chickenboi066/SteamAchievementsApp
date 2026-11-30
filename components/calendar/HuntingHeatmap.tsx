@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,7 @@ import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
 export type CalendarCompletion = {
   date: string;
-  games: string[];
+  games: Array<{ name: string; appId: number }>;
 };
 
 type HuntingHeatmapProps = {
@@ -19,14 +20,14 @@ type HuntingHeatmapProps = {
 };
 
 const COLORS = {
-  background: '#0D1410',
-  card: '#16221B',
-  border: '#23352A',
-  muted: '#8A9B8F',
-  text: '#E6F0E8',
+  background: '#101923',
+  card: '#182635',
+  border: '#2B4358',
+  muted: '#91A8BA',
+  text: '#E5F1FA',
   green: '#2EA043',
   greenBright: '#3FB950',
-  empty: '#1B2A20',
+  empty: '#203044',
 };
 
 
@@ -81,7 +82,7 @@ export default function HuntingHeatmap({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const completionsByDate = useMemo(() => {
-    const result = new Map<string, string[]>();
+    const result = new Map<string, Array<{ name: string; appId: number }>>();
     completions.forEach((completion) => {
       if (completion.date.startsWith(String(year))) {
         result.set(completion.date, completion.games);
@@ -267,9 +268,9 @@ export default function HuntingHeatmap({
           </Text>
         ) : selectedGames.length > 0 ? (
           selectedGames.map((game) => (
-            <View key={game} style={styles.gameRow}>
-              <View style={styles.gameDot} />
-              <Text style={styles.gameName}>{game}</Text>
+            <View key={game.appId} style={styles.gameRow}>
+              <Image source={{ uri: `https://cdn.akamai.steamstatic.com/steam/apps/${game.appId}/capsule_184x69.jpg` }} style={styles.gameCapsule} resizeMode="cover" />
+              <Text style={styles.gameName}>{game.name}</Text>
               <Text style={styles.completedLabel}>100 %</Text>
             </View>
           ))
@@ -415,12 +416,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  gameDot: {
-    backgroundColor: COLORS.greenBright,
-    borderRadius: 4,
-    height: 8,
-    width: 8,
-  },
+  gameCapsule: { width: 76, height: 36, borderRadius: 5, backgroundColor: COLORS.background },
   gameName: {
     color: COLORS.text,
     flex: 1,

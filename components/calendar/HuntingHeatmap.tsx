@@ -8,13 +8,14 @@ import {
 } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
-type CompletedGame = {
+export type CalendarCompletion = {
   date: string;
   games: string[];
 };
 
 type HuntingHeatmapProps = {
   initialYear?: number;
+  completions?: CalendarCompletion[];
 };
 
 const COLORS = {
@@ -28,21 +29,7 @@ const COLORS = {
   empty: '#1B2A20',
 };
 
-const MOCK_COMPLETIONS: CompletedGame[] = [
-  { date: '2026-01-08', games: ['Hades'] },
-  { date: '2026-01-19', games: ['Portal 2'] },
-  { date: '2026-02-04', games: ['Celeste'] },
-  { date: '2026-03-12', games: ['Hollow Knight'] },
-  { date: '2026-03-27', games: ['Inside'] },
-  { date: '2026-04-09', games: ['Ori and the Blind Forest'] },
-  { date: '2026-05-16', games: ['Undertale'] },
-  { date: '2026-06-02', games: ['Dead Cells'] },
-  { date: '2026-06-14', games: ['Stardew Valley'] },
-  { date: '2026-06-28', games: ['The Witness'] },
-  { date: '2026-08-05', games: ['Dishonored'] },
-  { date: '2026-09-21', games: ['Titanfall 2'] },
-  { date: '2026-11-11', games: ['A Short Hike'] },
-];
+
 
 const MONTHS = [
   'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
@@ -88,19 +75,20 @@ function formatLongDate(key: string): string {
 
 export default function HuntingHeatmap({
   initialYear = new Date().getFullYear(),
+  completions = [],
 }: HuntingHeatmapProps) {
   const [year, setYear] = useState(initialYear);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const completionsByDate = useMemo(() => {
     const result = new Map<string, string[]>();
-    MOCK_COMPLETIONS.forEach((completion) => {
+    completions.forEach((completion) => {
       if (completion.date.startsWith(String(year))) {
         result.set(completion.date, completion.games);
       }
     });
     return result;
-  }, [year]);
+  }, [year, completions]);
 
   const calendar = useMemo(() => {
     const firstDay = new Date(Date.UTC(year, 0, 1));
@@ -293,7 +281,7 @@ export default function HuntingHeatmap({
       </View>
 
       <Text style={styles.disclaimer}>
-        Données de démonstration — la synchronisation Steam sera ajoutée ensuite.
+        {completions.length > 0 ? 'Dates issues de ta synchronisation Steam.' : 'Aucune complétion Steam enregistrée pour cette année.'}
       </Text>
     </View>
   );

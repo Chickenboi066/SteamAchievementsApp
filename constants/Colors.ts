@@ -1,19 +1,20 @@
+import { STEAM_CLASSIC } from './designSystem';
+
 const tintColorLight = '#2f95dc';
-const tintColorDark = '#fff';
 
 export default {
   light: {
-    text: '#000',
-    background: '#fff',
+    text: '#17251D',
+    background: '#F1F4F2',
     tint: tintColorLight,
-    tabIconDefault: '#ccc',
+    tabIconDefault: '#66766C',
     tabIconSelected: tintColorLight,
   },
   dark: {
-    text: '#fff',
-    background: '#000',
-    tint: tintColorDark,
-    tabIconDefault: '#ccc',
-    tabIconSelected: tintColorDark,
+    text: STEAM_CLASSIC.colors.text,
+    background: STEAM_CLASSIC.colors.background,
+    tint: STEAM_CLASSIC.colors.accent,
+    tabIconDefault: STEAM_CLASSIC.colors.muted,
+    tabIconSelected: STEAM_CLASSIC.colors.accent,
   },
 };

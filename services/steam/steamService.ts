@@ -1,6 +1,7 @@
 import {
   getOwnedGames,
-  getPlayerAchievements,\n  getCommunityAchievementData,
+  getPlayerAchievements,
+  getCommunityAchievementData,
   getSchemaForGame,
   type SteamApiConfig,
   type SteamOwnedGame,
@@ -14,7 +15,8 @@ export interface SyncedSteamGame extends SteamOwnedGame {
   unlockedAchievements: number;
   totalAchievements: number;
   completionDate?: string;
-  rtime_last_played?: number;\n  communityAchievements?: Array<{ apiname: string; isMissable: boolean; hint: string; chapter: string }>;
+  rtime_last_played?: number;
+  communityAchievements?: Array<{ apiname: string; isMissable: boolean; hint: string; chapter: string }>;
 }
 
 export type AutomaticGameStatus = 'playing' | 'backlog' | 'completed' | 'abandoned';

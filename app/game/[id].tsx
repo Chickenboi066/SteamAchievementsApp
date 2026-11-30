@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
@@ -24,6 +24,8 @@ export default function GameDetailsScreen() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [appId]);
+
+  const communityByName = useMemo(() => new Map((game?.communityAchievements ?? []).map((achievement) => [achievement.apiname, achievement])), [game]);
 
   const unlockedByName = useMemo(() => new Map(
     (game?.achievements ?? []).map((achievement) => [achievement.apiname, achievement]),
@@ -107,15 +109,21 @@ export default function GameDetailsScreen() {
           game.achievementSchema.map((achievement) => {
             const playerAchievement = unlockedByName.get(achievement.name);
             const isUnlocked = playerAchievement?.achieved === 1;
-            const isFlagged = custom.missableAchievements.includes(achievement.name);
+            const communityInfo = communityByName.get(achievement.name);
+            const isCommunityMissable = communityInfo?.isMissable === true;
+            const isFlagged = custom.missableAchievements.includes(achievement.name) || isCommunityMissable;
             return (
               <View key={achievement.name} style={styles.achievementRow}>
                 <View style={[styles.achievementIcon, isUnlocked && styles.achievementIconUnlocked]}>
-                  <Text style={styles.achievementIconText}>{isUnlocked ? '✓' : '🔒'}</Text>
+                  {!!(isUnlocked ? achievement.icon : achievement.icongray || achievement.icon) ? (
+                    <Image source={{ uri: isUnlocked ? achievement.icon : achievement.icongray || achievement.icon }} style={styles.achievementArtwork} resizeMode="contain" />
+                  ) : <Text style={styles.achievementIconText}>{isUnlocked ? '✓' : '🔒'}</Text>}
                 </View>
                 <View style={styles.achievementInfo}>
                   <Text style={styles.achievementName}>{achievement.displayName || achievement.name}</Text>
                   {!!achievement.description && <Text style={styles.achievementDescription}>{achievement.description}</Text>}
+                  {isCommunityMissable && <View style={styles.communityMissableBadge}><Text style={styles.communityMissableText}>MISSABLE · COMMUNAUTÉ</Text></View>}
+                  {!!communityInfo?.hint && isCommunityMissable && <Text style={styles.communityHint}>{communityInfo.hint}</Text>}
                   <Text style={[styles.achievementState, isUnlocked && { color: COLORS.green }]}>
                     {isUnlocked
                       ? `Débloqué le ${new Date((playerAchievement?.unlocktime ?? 0) * 1000).toLocaleDateString('fr-CA')}`
@@ -172,6 +180,7 @@ const styles = StyleSheet.create({
   achievementRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: COLORS.border },
   achievementIcon: { width: 34, height: 34, borderRadius: 8, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
   achievementIconUnlocked: { backgroundColor: '#19364B' },
+  achievementArtwork: { width: 34, height: 34, borderRadius: 7 },
   achievementIconText: { color: COLORS.green, fontSize: 15 },
   achievementInfo: { flex: 1, gap: 3 },
   achievementName: { color: COLORS.text, fontSize: 13, fontWeight: '700' },
@@ -179,6 +188,10 @@ const styles = StyleSheet.create({
   achievementState: { color: COLORS.muted, fontSize: 10 },
   flagButton: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 7 },
   flagButtonActive: { borderColor: COLORS.amber, backgroundColor: '#3A3018' },
+  communityFlagButton: { borderColor: COLORS.red, backgroundColor: '#402126' },
+  communityMissableBadge: { alignSelf: 'flex-start', backgroundColor: '#402126', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3 },
+  communityMissableText: { color: COLORS.red, fontSize: 8, fontWeight: '900' },
+  communityHint: { color: COLORS.amber, fontSize: 10, lineHeight: 15 },
   flagText: { color: COLORS.muted, fontSize: 9, fontWeight: '700' },
   flagTextActive: { color: COLORS.amber },
   empty: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },

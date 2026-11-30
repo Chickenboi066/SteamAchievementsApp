@@ -1,6 +1,7 @@
 import {
   getOwnedGames,
   getPlayerAchievements,
+  getCommunityAchievementData,
   getSchemaForGame,
   type SteamApiConfig,
   type SteamOwnedGame,
@@ -15,6 +16,7 @@ export interface SyncedSteamGame extends SteamOwnedGame {
   totalAchievements: number;
   completionDate?: string;
   rtime_last_played?: number;
+  communityAchievements?: Array<{ apiname: string; isMissable: boolean; hint: string; chapter: string }>;
 }
 
 export type AutomaticGameStatus = 'playing' | 'backlog' | 'completed' | 'abandoned';
@@ -70,9 +72,10 @@ export async function syncSteamLibrary(
     onProgress?.(index, ownedGames.length, name);
 
     try {
-      const [schema, playerAchievements] = await Promise.all([
+      const [schema, playerAchievements, communityAchievements] = await Promise.all([
         getSchemaForGame(config, ownedGame.appid),
         getPlayerAchievements(config, ownedGame.appid),
+        getCommunityAchievementData(ownedGame.appid, config.backendUrl).catch(() => []),
       ]);
 
       const unlockedNames = new Set(
@@ -107,6 +110,7 @@ export async function syncSteamLibrary(
         unlockedAchievements: unlockedCount,
         totalAchievements: schema.length,
         completionDate,
+        communityAchievements,
       });
     } catch (error) {
       failedGames.push({
@@ -121,6 +125,7 @@ export async function syncSteamLibrary(
         achievementSchema: [],
         unlockedAchievements: 0,
         totalAchievements: 0,
+        communityAchievements: [],
       });
     }
 

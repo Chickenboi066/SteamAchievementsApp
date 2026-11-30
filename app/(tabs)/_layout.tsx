@@ -2,27 +2,35 @@ import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import Colors from '@/constants/Colors';
+import { STEAM_CLASSIC } from '@/constants/designSystem';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const colors = STEAM_CLASSIC.colors;
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#66C0F4',
-        tabBarInactiveTintColor: '#91A8BA',
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
-          backgroundColor: '#182635',
-          borderTopColor: '#2B4358',
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
         },
         headerShown: useClientOnlyValue(false, true),
         headerStyle: {
-          backgroundColor: '#101923',
+          backgroundColor: colors.background,
         },
-        headerTintColor: '#E5F1FA',
+        headerTintColor: colors.text,
+        headerTitleStyle: {
+          fontWeight: '700',
+        },
       }}>
       <Tabs.Screen
         name="index"
@@ -42,7 +50,7 @@ export default function TabLayout() {
                   <SymbolView
                     name={{ ios: 'info.circle', android: 'info', web: 'info' }}
                     size={25}
-                    tintColor={Colors[colorScheme].text}
+                    tintColor={colors.text}
                     style={{ opacity: pressed ? 0.5 : 1 }}
                   />
                 )}

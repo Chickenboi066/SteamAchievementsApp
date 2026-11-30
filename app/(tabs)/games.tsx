@@ -106,7 +106,7 @@ export default function GamesScreen() {
     [games],
   );
   const backlog = useMemo(
-    () => sortedByPlaytime.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog' && !isComplete(game)),
+    () => sortedByPlaytime.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog' && !isComplete(game) && game.unlockedAchievements === 0 && (game.playtime_forever ?? 0) === 0),
     [sortedByPlaytime, custom],
   );
   const featured = sortedByPlaytime[0] ?? games[0];

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
-import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type GameStatus, type TopCategory } from '@/services/storage/customGameData';
+import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type TopCategory } from '@/services/storage/customGameData';
 import { getAutomaticGameStatus, type SyncedSteamGame } from '@/services/steam/steamService';
 
 const COLORS = { bg: '#0D1410', card: '#16221B', border: '#23352A', green: '#3FB950', text: '#E6F0E8', muted: '#91A397', amber: '#FBBF24', red: '#F87171' };

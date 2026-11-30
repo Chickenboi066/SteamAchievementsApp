@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import HuntingHeatmap, { type CalendarCompletion } from '@/components/calendar/HuntingHeatmap';

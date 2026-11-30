@@ -17,15 +17,16 @@ import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 import { getAllCustomGameData, type CustomGameData } from '@/services/storage/customGameData';
 import { getPlayerSummary, type SteamPlayerSummary } from '@/services/steam/steamApi';
 import type { SyncedSteamGame } from '@/services/steam/steamService';
+import { STEAM_CLASSIC } from '@/constants/designSystem';
 
 const COLORS = {
-  background: '#101923',
-  card: '#182635',
-  border: '#2B4358',
-  green: '#66C0F4',
-  text: '#E5F1FA',
-  muted: '#91A8BA',
-  gold: '#E7B84B',
+  background: STEAM_CLASSIC.colors.background,
+  card: STEAM_CLASSIC.colors.surface,
+  border: STEAM_CLASSIC.colors.border,
+  green: STEAM_CLASSIC.colors.accent,
+  text: STEAM_CLASSIC.colors.text,
+  muted: STEAM_CLASSIC.colors.muted,
+  gold: STEAM_CLASSIC.colors.warning,
 };
 const STEAM_ID_KEY = 'steam-achievements-steamid';
 const CURRENT_YEAR = new Date().getFullYear();
@@ -299,7 +300,7 @@ function PosterCard({ game, onPress }: { game: SyncedSteamGame; onPress: () => v
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: 18, paddingBottom: 48, gap: 20, width: '100%', maxWidth: 1180, alignSelf: 'center' },
+  content: { padding: STEAM_CLASSIC.spacing.lg, paddingBottom: 48, gap: STEAM_CLASSIC.spacing.xl, width: '100%', maxWidth: STEAM_CLASSIC.layout.contentMaxWidth, alignSelf: 'center' },
   loading: { flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center', gap: 10 },
   muted: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
 
@@ -316,12 +317,12 @@ const styles = StyleSheet.create({
   profileSubtitle: { color: COLORS.muted, fontSize: 11 },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, justifyContent: 'space-between' },
-  statCard: { flexGrow: 0, minWidth: 0, backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 12, padding: 11, gap: 5 },
+  statCard: { flexGrow: 0, minWidth: 0, backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: STEAM_CLASSIC.radius.md, padding: 12, gap: 6 },
   statIcon: { color: COLORS.gold, fontSize: 17 },
   statValue: { color: COLORS.text, fontSize: 22, fontWeight: '900' },
   statLabel: { color: COLORS.muted, fontSize: 10, lineHeight: 13, fontWeight: '700' },
 
-  yearSummary: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13, padding: 13 },
+  yearSummary: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: STEAM_CLASSIC.radius.lg, padding: 14 },
   yearTitleBlock: { minWidth: 68, gap: 2 },
   yearLabel: { color: COLORS.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
   yearValue: { color: COLORS.green, fontSize: 23, fontWeight: '900' },
@@ -332,7 +333,7 @@ const styles = StyleSheet.create({
   calendarButtonText: { color: COLORS.green, fontSize: 10, fontWeight: '900' },
 
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, justifyContent: 'space-between' },
-  quickTile: { flexGrow: 0, minWidth: 0, minHeight: 105, backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: 12, padding: 12, justifyContent: 'space-between' },
+  quickTile: { flexGrow: 0, minWidth: 0, minHeight: 105, backgroundColor: COLORS.card, borderColor: COLORS.border, borderWidth: 1, borderRadius: STEAM_CLASSIC.radius.lg, padding: 14, justifyContent: 'space-between' },
   quickTileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   quickIcon: { color: COLORS.green, fontSize: 19, fontWeight: '900' },
   quickCount: { color: COLORS.green, fontSize: 16, fontWeight: '900' },
@@ -345,7 +346,7 @@ const styles = StyleSheet.create({
   sectionCaption: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
   sectionLink: { color: COLORS.green, fontSize: 10, fontWeight: '900' },
   posterList: { gap: 12, paddingBottom: 4 },
-  posterCard: { width: 148, height: 222, borderRadius: 10, overflow: 'hidden', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  posterCard: { width: 148, height: 222, borderRadius: STEAM_CLASSIC.radius.md, overflow: 'hidden', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   posterImage: { width: '100%', height: '100%' },
   posterOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 9, paddingVertical: 9, backgroundColor: 'rgba(5, 12, 8, 0.88)', gap: 3 },
   posterProgress: { color: COLORS.text, fontSize: 12, fontWeight: '900' },

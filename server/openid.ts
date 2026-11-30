@@ -41,7 +41,10 @@ export async function verifySignedState(token: string): Promise<{ returnTo: stri
   let valid = false;
   try {
     const key = await crypto.subtle.importKey('raw', encoder.encode(secret()), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-    valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(signature), encoder.encode(payload));
+    const signatureBytes = fromBase64Url(signature);
+    const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
+    new Uint8Array(signatureBuffer).set(signatureBytes);
+    valid = await crypto.subtle.verify('HMAC', key, signatureBuffer, encoder.encode(payload));
   } catch {
     return null;
   }

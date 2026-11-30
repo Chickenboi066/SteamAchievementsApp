@@ -52,19 +52,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="two"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'safari', android: 'explore', web: 'explore' }}
-              tintColor={color}
-              size={24}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="calendar"
         options={{
           title: 'Calendar',

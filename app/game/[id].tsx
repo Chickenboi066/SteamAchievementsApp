@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
-import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type GameStatus } from '@/services/storage/customGameData';
+import { createDefaultGameData, getCustomGameData, saveCustomGameData, type CustomGameData, type GameStatus, type TopCategory } from '@/services/storage/customGameData';
 import type { SyncedSteamGame } from '@/services/steam/steamService';
 
 const COLORS = { bg: '#0D1410', card: '#16221B', border: '#23352A', green: '#3FB950', text: '#E6F0E8', muted: '#91A397', amber: '#FBBF24', red: '#F87171' };
@@ -84,6 +84,25 @@ export default function GameDetailsScreen() {
             </Pressable>
           ))}
         </View>
+        <Text style={styles.label}>Note personnelle : {custom.rating20 ?? '—'} / 20</Text>
+        <View style={styles.statusRow}>
+          {Array.from({ length: 11 }, (_, index) => index * 2).map((value) => (
+            <Pressable key={value} onPress={() => updateCustom({ ...custom, rating20: value })} style={[styles.statusButton, custom.rating20 === value && styles.statusSelected]}>
+              <Text style={[styles.statusText, custom.rating20 === value && styles.statusTextSelected]}>{value}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => updateCustom({ ...custom, rating20: null })} style={styles.statusButton}><Text style={styles.statusText}>Effacer</Text></Pressable>
+        </View>
+        <Text style={styles.label}>Classement personnel</Text>
+        <View style={styles.statusRow}>
+          {([{value:'none',label:'Aucun'},{value:'favorite',label:'Favori'},{value:'hardest',label:'Plus dur'},{value:'disappointing',label:'Décevant'}] as Array<{value:TopCategory;label:string}>).map((item) => (
+            <Pressable key={item.value} onPress={() => updateCustom({ ...custom, topCategory: item.value })} style={[styles.statusButton, custom.topCategory === item.value && styles.statusSelected]}>
+              <Text style={[styles.statusText, custom.topCategory === item.value && styles.statusTextSelected]}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.label}>Avis / critique (600 caractères max.)</Text>
+        <TextInput value={custom.review} onChangeText={(value) => setCustom((current) => ({ ...current, review: value.slice(0, 600) }))} onBlur={() => updateCustom(custom)} multiline placeholder="Ton avis sur le jeu…" placeholderTextColor={COLORS.muted} style={styles.notes} maxLength={600} />
         <Text style={styles.label}>Notes personnelles</Text>
         <TextInput value={custom.personalNotes} onChangeText={(value) => setCustom((current) => ({ ...current, personalNotes: value }))} onBlur={() => updateCustom(custom)} multiline placeholder="Tes stratégies, rappels, astuces…" placeholderTextColor={COLORS.muted} style={styles.notes} />
       </View>

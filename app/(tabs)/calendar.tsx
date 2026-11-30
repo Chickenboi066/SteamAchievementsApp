@@ -19,10 +19,10 @@ export default function CalendarScreen() {
     let active = true;
     getSteamLibrary().then((library) => {
       if (!active) return;
-      const grouped = new Map<string, string[]>();
+      const grouped = new Map<string, Array<{ name: string; appId: number }>>();
       (library?.completedGames ?? []).forEach((game) => {
         const names = grouped.get(game.completionDate) ?? [];
-        names.push(game.name);
+        names.push({ name: game.name, appId: game.appId });
         grouped.set(game.completionDate, names);
       });
       setCompletions(Array.from(grouped, ([date, games]) => ({ date, games })));

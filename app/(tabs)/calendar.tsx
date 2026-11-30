@@ -5,10 +5,10 @@ import HuntingHeatmap, { type CalendarCompletion } from '@/components/calendar/H
 import { getSteamLibrary } from '@/services/storage/steamLibraryStorage';
 
 const COLORS = {
-  background: '#0D1410',
-  text: '#E6F0E8',
-  muted: '#8A9B8F',
-  green: '#3FB950',
+  background: '#101923',
+  text: '#E5F1FA',
+  muted: '#91A8BA',
+  green: '#66C0F4',
 };
 
 export default function CalendarScreen() {
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   screen: { backgroundColor: COLORS.background, flex: 1 },
   content: { alignSelf: 'center', gap: 24, maxWidth: 1000, paddingHorizontal: 20, paddingBottom: 40, paddingTop: 28, width: '100%' },
   header: { gap: 6 },
-  kicker: { color: '#3FB950', fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
+  kicker: { color: '#66C0F4', fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
   heading: { color: COLORS.text, fontSize: 30, fontWeight: '800' },
   description: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },
   loading: { padding: 30, alignItems: 'center', gap: 10 },

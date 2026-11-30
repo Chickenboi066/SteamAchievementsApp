@@ -14,6 +14,21 @@ export interface SyncedSteamGame extends SteamOwnedGame {
   unlockedAchievements: number;
   totalAchievements: number;
   completionDate?: string;
+  rtime_last_played?: number;
+}
+
+export type AutomaticGameStatus = 'playing' | 'backlog' | 'completed' | 'abandoned';
+
+export const ABANDONED_AFTER_DAYS = 30;
+
+export function getAutomaticGameStatus(game: SyncedSteamGame, now = Date.now()): AutomaticGameStatus {
+  if (game.totalAchievements > 0 && game.unlockedAchievements === game.totalAchievements) return 'completed';
+  const lastPlayed = Number(game.rtime_last_played ?? 0);
+  if (lastPlayed > 0) {
+    const inactiveDays = (now - lastPlayed * 1000) / (24 * 60 * 60 * 1000);
+    return inactiveDays > ABANDONED_AFTER_DAYS ? 'abandoned' : 'playing';
+  }
+  return (game.playtime_forever ?? 0) > 0 ? 'playing' : 'backlog';
 }
 
 export interface CompletedSteamGame {

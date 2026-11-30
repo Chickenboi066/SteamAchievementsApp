@@ -78,6 +78,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="tops"
+        options={{
+          title: 'Tops & Avis',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' }} tintColor={color} size={24} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',

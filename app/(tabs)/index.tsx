@@ -107,7 +107,7 @@ export default function ShowcaseScreen() {
   const totalHours = Math.floor(totalMinutes / 60);
   const backlogCount = games.filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'backlog').length;
   const reviewCount = Object.values(custom).filter((data) => data.rating20 !== null || data.review.trim().length > 0).length;
-  const missableCount = games.filter((game) => custom[String(game.appid)]?.isMissable).length;
+  const missableCount = games.filter((game) => custom[String(game.appid)]?.isMissable || game.communityAchievements?.some((achievement) => achievement.isMissable)).length;
 
   const launchedThisYear = games.filter((game) => {
     if (!('rtime_last_played' in game) || typeof game.rtime_last_played !== 'number') return false;

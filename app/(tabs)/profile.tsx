@@ -21,7 +21,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 const STORAGE_KEY = 'steam-achievements-steamid';
 const LEGACY_CREDENTIALS_KEY = 'steam-achievements-credentials';
-const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || '').replace(/\/$/, '');
+const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://steam-achievements-ap.vercel.app')).replace(/\/$/, '');
 const COLORS = {
   background: '#0D1410',
   card: '#16221B',
@@ -106,6 +106,7 @@ export default function ProfileScreen() {
     const authUrl = `${BACKEND_URL}/api/auth/steam?returnTo=${encodeURIComponent(returnTo)}`;
     setStatus('Ouverture de Steam…');
     try {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') { window.location.href = authUrl; return; }
       const result = await WebBrowser.openAuthSessionAsync(authUrl, returnTo);
       if (result.type === 'success' && result.url) {
         const id = extractSteamId(result.url);

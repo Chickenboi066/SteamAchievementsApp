@@ -50,10 +50,7 @@ export default function DashboardScreen() {
     .filter((game) => (custom[String(game.appid)]?.status ?? 'backlog') === 'playing')
     .slice(0, 4), [games, custom]);
 
-  const recentGames = useMemo(() => [...games]
-    .filter((game) => game.playtime_forever && game.playtime_forever > 0)
-    .sort((a, b) => (b.playtime_forever ?? 0) - (a.playtime_forever ?? 0))
-    .slice(0, 4), [games]);
+
 
   if (loading) return <View style={styles.loading}><ActivityIndicator color={COLORS.green} /><Text style={styles.muted}>Chargement du tableau de bord…</Text></View>;
 
@@ -85,9 +82,9 @@ export default function DashboardScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>En ce moment</Text><Pressable onPress={() => router.push('/games')}><Text style={styles.link}>Toute la bibliothèque →</Text></Pressable></View>
-            {(playingGames.length > 0 ? playingGames : recentGames).length === 0 ? (
-              <Text style={styles.muted}>Aucun jeu en cours pour le moment. Choisis un jeu dans ta bibliothèque pour commencer.</Text>
-            ) : (playingGames.length > 0 ? playingGames : recentGames).map((game) => {
+            {playingGames.length === 0 ? (
+              <Text style={styles.muted}>Aucun jeu n’est marqué « En cours ». Modifie le statut d’un jeu dans sa fiche pour l’afficher ici.</Text>
+            ) : playingGames.map((game) => {
               const percent = game.totalAchievements > 0 ? Math.round(game.unlockedAchievements / game.totalAchievements * 100) : 0;
               return (
                 <Pressable key={game.appid} style={styles.gameRow} onPress={() => router.push({ pathname: '/game/[id]', params: { id: String(game.appid) } })}>

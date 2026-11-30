@@ -20,6 +20,7 @@ import { saveSteamLibrary } from '@/services/storage/steamLibraryStorage';
 WebBrowser.maybeCompleteAuthSession();
 
 const STORAGE_KEY = 'steam-achievements-steamid';
+const LEGACY_CREDENTIALS_KEY = 'steam-achievements-credentials';
 const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || '').replace(/\/$/, '');
 const COLORS = {
   background: '#0D1410',
@@ -67,6 +68,13 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     let active = true;
+    // Remove credentials saved by the previous client-side API-key flow.
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.localStorage.removeItem(LEGACY_CREDENTIALS_KEY);
+    } else {
+      void SecureStore.deleteItemAsync(LEGACY_CREDENTIALS_KEY).catch(() => undefined);
+    }
+
     readSteamId().then((saved) => {
       if (active && saved) {
         setSteamId(saved);
